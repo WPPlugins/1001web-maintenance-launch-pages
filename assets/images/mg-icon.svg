@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Maintenance GENIUS — Icon menu admin
+  Forme : heptagone régulier
+  Couleur : monochrome currentColor (WordPress applique #a7aaad / #fff selon état)
+  Taille rendu menu : 20×20px
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+  <!-- Heptagone outline (7 côtés réguliers, pointe en haut) -->
+  <path d="M12 2 L21.42 6.41 L23.46 16.36 L17.07 22 L6.93 22 L0.54 16.36 L2.58 6.41 Z"
+        fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+  <!-- Icône maintenance centrale : clé à molette stylisée -->
+  <path d="M15.5 7.5 a3.5 3.5 0 0 0 -4.95 4.95 L7 16 v1 h1 l3.55-3.55 a3.5 3.5 0 0 0 4.95-4.95 l-2.12 2.12 -2.12 -2.12 z"/>
+</svg>
