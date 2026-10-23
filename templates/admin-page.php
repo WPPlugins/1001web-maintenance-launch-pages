@@ -2218,18 +2218,22 @@ $wizard_needed = !$wizard_completed;
                                 
                                 <div style="display: flex; gap: 20px; flex-wrap: wrap;">
                                     <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 12px; padding: 20px 30px; text-align: center; flex: 1; min-width: 150px;">
-                                        <div style="font-size: 36px; font-weight: bold; color: #fff;" id="mg-stats-visits-count"><?php echo esc_html(number_format_i18n($stats_visits)); ?></div>
+                                        <div style="font-size: 36px; line-height: 1.2; margin-bottom: 4px; font-weight: bold; color: #fff;" id="mg-stats-visits-count"><?php echo esc_html(number_format_i18n($stats_visits)); ?></div>
                                         <div style="font-size: 14px; color: rgba(255,255,255,0.8);"><?php esc_html_e('Total visits', '1001web-maintenance-launch-pages'); ?></div>
                                     </div>
                                     <div style="background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); border-radius: 12px; padding: 20px 30px; text-align: center; flex: 1; min-width: 150px;">
-                                        <div style="font-size: 36px; font-weight: bold; color: #fff;" id="mg-stats-unique-count"><?php echo esc_html(number_format_i18n($stats_unique)); ?></div>
+                                        <div style="font-size: 36px; line-height: 1.2; margin-bottom: 4px; font-weight: bold; color: #fff;" id="mg-stats-unique-count"><?php echo esc_html(number_format_i18n($stats_unique)); ?></div>
                                         <div style="font-size: 14px; color: rgba(255,255,255,0.8);"><?php esc_html_e('Unique visitors', '1001web-maintenance-launch-pages'); ?></div>
                                     </div>
                                 </div>
 
                                 <?php if ($stats_start): ?>
                                 <p style="margin-top: 15px; color: #666; font-size: 13px; text-align: center;">
-                                    📅 <?php esc_html_e('Since', '1001web-maintenance-launch-pages'); ?> <?php echo esc_html( date_i18n('F j, Y H:i', strtotime($stats_start)) ); ?>
+                                    📅 <?php esc_html_e('Since', '1001web-maintenance-launch-pages'); ?> <?php
+                                    // v2.9.181 — format de date du site ; date locale lue dans le fuseau du site.
+                                    $mgenius_stats_ts = MGENIUS_Settings::local_to_timestamp($stats_start);
+                                    echo esc_html( $mgenius_stats_ts ? wp_date( get_option('date_format') . ' ' . get_option('time_format'), $mgenius_stats_ts ) : $stats_start );
+                                    ?>
                                 </p>
                                 <?php endif; ?>
 
@@ -2669,6 +2673,9 @@ $wizard_needed = !$wizard_completed;
                                 </span>
                             </div>
 
+                            <?php if (class_exists('MGENIUS_Diagnostic') && MGENIUS_Diagnostic::results_in_other_language($mgenius_diag_results)) : ?>
+                            <p class="mg-diag-lang-note" id="mg-diag-lang-note">ℹ️ <?php esc_html_e('These results come from an analysis run in another language. Click Run analysis to see them in your language.', '1001web-maintenance-launch-pages'); ?></p>
+                            <?php endif; ?>
                             <div class="mg-diag-results" id="mg-diag-results">
                                 <?php
                                 if ($mgenius_diag_results && !empty($mgenius_diag_results['checks'])) :
@@ -3004,6 +3011,10 @@ $wizard_needed = !$wizard_completed;
                                             <span class="mg-help-icon">🌐</span>
                                             <span><?php esc_html_e('1001Web&trade; Website', '1001web-maintenance-launch-pages'); ?></span>
                                         </a>
+                                        <button type="button" class="mg-help-link" id="mg-wizard-relaunch">
+                                            <span class="mg-help-icon">🧭</span>
+                                            <span><?php esc_html_e('Open the setup wizard again', '1001web-maintenance-launch-pages'); ?></span>
+                                        </button>
                                     </div>
                                 </div>
                             </div>

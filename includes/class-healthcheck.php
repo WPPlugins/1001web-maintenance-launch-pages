@@ -682,6 +682,11 @@ class MGENIUS_Healthcheck {
     protected static function write_option($key, $value) {
         global $wpdb;
 
+        // v2.9.181 — langue des messages enregistrés (voir health-card.php).
+        if (self::RESULT_OPTION === $key && is_array($value) && !empty($value)) {
+            $value['locale'] = get_user_locale();
+        }
+
         $serialized = maybe_serialize($value);
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Redis-safe write: update_option() can be served from a persistent object cache and never reach the database. Cache is invalidated explicitly right after.

@@ -57,6 +57,7 @@ class MGENIUS_Ajax {
         add_action('wp_ajax_mgenius_refresh_nonce', [__CLASS__, 'refresh_nonce']);
 
         add_action('wp_ajax_mgenius_wizard_save', [__CLASS__, 'wizard_save']);
+        add_action('wp_ajax_mgenius_wizard_reset', [__CLASS__, 'wizard_reset']);
         add_action('wp_ajax_mgenius_health_recheck', [__CLASS__, 'health_recheck']);
 
         add_action('wp_ajax_mgenius_apply_theme',  [__CLASS__, 'apply_theme_handler']);
@@ -2124,6 +2125,22 @@ class MGENIUS_Ajax {
             wp_send_json_error(['message' => __('Switch maintenance off first: the comparison checks the site as visitors see it.', '1001web-maintenance-launch-pages')]);
         }
         wp_send_json_success(['health' => MGENIUS_Healthcheck::verify()]);
+    }
+
+    /**
+     * v2.9.181 — Rouvre l'assistant au prochain chargement de la page.
+     * Ne touche à aucun réglage : seul l'assistant terminé (« Launch » ou
+     * « Save without activating ») enregistre ses choix.
+     */
+    public static function wizard_reset() {
+        check_ajax_referer('mgenius_nonce', 'nonce');
+
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error(['message' => __('Permission denied', '1001web-maintenance-launch-pages')]);
+        }
+
+        delete_option('mgenius_wizard_completed');
+        wp_send_json_success();
     }
 
     // WIZARD — Configuration initiale

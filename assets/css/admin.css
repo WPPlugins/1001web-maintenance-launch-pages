@@ -1784,6 +1784,14 @@ button#mg-reset-design.mg-btn.mg-btn-secondary:hover {
     transition: all 0.3s ease;
 }
 
+/* v2.9.181 — bouton « Rouvrir l'assistant » au même aspect que les liens */
+button.mg-help-link {
+    border: 0;
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+}
+
 .mg-help-link:hover {
     transform: translateY(-2px);
     box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
@@ -2542,6 +2550,16 @@ body.mg-searching .mg-mode-simple [data-mg-level="advanced"]:not(.mg-search-hit)
     color: #6b4e00;
 }
 
+/* v2.9.181 — résultat enregistré dans une autre langue */
+.mg-diag-lang-note {
+    margin: 12px 0 0;
+    padding: 8px 10px;
+    background: #eef4ff;
+    border-radius: 4px;
+    font-size: 13px;
+    color: #1d3a7a;
+}
+
 /* Test courriel */
 .mg-diag-email-test {
     margin-top: 24px;
@@ -2922,6 +2940,7 @@ body.mg-searching .mg-mode-simple [data-mg-level="advanced"]:not(.mg-search-hit)
 .mg-health-card-title{margin:0;font-size:15px;color:#1f2937}
 .mg-health-card-date{font-size:12px;color:#6b7280}
 .mg-health-card-verdict{margin:8px 0 0;font-size:13px;line-height:1.5;color:#374151}
+.mg-health-card-lang{margin:6px 0 0;font-size:12px;color:#1d3a7a}
 .mg-health-card-list{margin:8px 0 0;padding:0;list-style:none}
 .mg-health-card-list li{display:flex;gap:10px;flex-wrap:wrap;padding:4px 0;border-top:1px solid #f1f5f9;font-size:12px}
 .mg-health-card-url{font-family:monospace;color:#1f2937;word-break:break-all}

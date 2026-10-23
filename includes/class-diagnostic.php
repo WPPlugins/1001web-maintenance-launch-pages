@@ -63,6 +63,25 @@ class MGENIUS_Diagnostic {
     }
 
     /**
+     * v2.9.181 — Le résultat enregistré a-t-il été rédigé dans une autre langue
+     * que celle de l'utilisateur ? Avant la 2.9.181, la langue n'était pas
+     * enregistrée : un résultat sans langue est présumé anglais.
+     *
+     * @param array|null $results
+     * @return bool
+     */
+    public static function results_in_other_language($results) {
+        if (!is_array($results)) {
+            return false;
+        }
+        $current = (string) get_user_locale();
+        if (!empty($results['locale'])) {
+            return (string) $results['locale'] !== $current;
+        }
+        return 0 !== strpos($current, 'en');
+    }
+
+    /**
      * Statut d'un check individuel depuis le dernier scan.
      * @param string $check_id
      * @return string 'ok' | 'warn' | 'fail' | 'skip' | 'never'
@@ -167,6 +186,9 @@ class MGENIUS_Diagnostic {
 
         $results = [
             'timestamp' => time(),
+            // v2.9.181 — langue des textes enregistrés : un résultat lu dans
+            // une autre langue est signalé au lieu d'être affiché tel quel.
+            'locale'    => get_user_locale(),
             'checks'    => $checks,
             'fails'     => $fails,
             'warns'     => $warns,
@@ -562,10 +584,24 @@ class MGENIUS_Diagnostic {
      */
     private static function check_cron() {
         if (defined('DISABLE_WP_CRON') && DISABLE_WP_CRON) {
-            // Cron système possible — on ne peut pas le prouver d'ici : warn informatif.
+            // v2.9.181 — preuve par la file d'attente : si aucune tâche n'est
+            // en retard de plus de 30 minutes, une tâche cron du serveur appelle
+            // wp-cron.php. Sinon, avertissement (rien ne prouve qu'elle existe).
+            $mgenius_queue = _get_cron_array();
+            if (is_array($mgenius_queue) && !empty($mgenius_queue)) {
+                $mgenius_oldest = (int) min(array_keys($mgenius_queue));
+                if ($mgenius_oldest >= time() - 30 * MINUTE_IN_SECONDS) {
+                    return self::result('ok',
+                        __('Scheduled tasks run through a server cron job', '1001web-maintenance-launch-pages'),
+                        __('WP-Cron is disabled in wp-config.php, and no scheduled task is more than 30 minutes late: a cron job on your server runs them.', '1001web-maintenance-launch-pages'),
+                        '',
+                        __('DISABLE_WP_CRON is true and the task queue is up to date.', '1001web-maintenance-launch-pages')
+                    );
+                }
+            }
             return self::result('warn',
                 __('WP-Cron is disabled in wp-config.php', '1001web-maintenance-launch-pages'),
-                __('Scheduled tasks rely on a server-side cron job. If none is configured, the background page comparison after a scheduled or countdown end will not run.', '1001web-maintenance-launch-pages'),
+                __('Some scheduled tasks are more than 30 minutes late, so no server cron job seems to call wp-cron.php. Without one, the background page comparison after a scheduled or countdown end will not run.', '1001web-maintenance-launch-pages'),
                 __('Confirm a real cron job calls wp-cron.php every few minutes, or remove DISABLE_WP_CRON.', '1001web-maintenance-launch-pages'),
                 __('DISABLE_WP_CRON is true — WordPress will not trigger cron on page loads.', '1001web-maintenance-launch-pages')
             );

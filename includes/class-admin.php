@@ -470,6 +470,7 @@ class MGENIUS_Admin {
                 'copy_manual'            => __('The link is selected: press Ctrl+C (Cmd+C on a Mac) to copy it.', '1001web-maintenance-launch-pages'),
                 'cancel'                 => __('Cancel', '1001web-maintenance-launch-pages'),
                 'confirm_ok'             => __('Continue', '1001web-maintenance-launch-pages'),
+                'wizard_relaunch_confirm' => __('Open the setup wizard again? Nothing changes until its last step: "Launch maintenance!" and "Save without activating" replace your title, message and style. "Skip wizard" changes nothing.', '1001web-maintenance-launch-pages'),
                 'confirm_enable'         => __('Turn on maintenance mode? Your visitors will no longer see your normal site until you turn it off.', '1001web-maintenance-launch-pages'),
                 'expert_badge'           => __('Expert setting', '1001web-maintenance-launch-pages'),
                 'unsaved_short'          => __('Unsaved changes…', '1001web-maintenance-launch-pages'),

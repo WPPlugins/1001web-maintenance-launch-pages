@@ -57,8 +57,14 @@ class MGENIUS_Frontend {
         // v2.9.175 — un titre jamais modifié suit le mode affiché.
         $mgenius_mode = isset( $this->settings['page_mode'] ) ? $this->settings['page_mode'] : 'maintenance';
         $mgenius_title = isset( $this->settings['title'] ) ? (string) $this->settings['title'] : '';
-        if ( '' === $mgenius_title || in_array( $mgenius_title, array( MGENIUS_Settings::default_title_for( 'maintenance' ), MGENIUS_Settings::default_title_for( 'coming_soon' ) ), true ) ) {
+        $mgenius_en = MGENIUS_Settings::untouched_english_defaults();
+        if ( '' === $mgenius_title || in_array( $mgenius_title, array( MGENIUS_Settings::default_title_for( 'maintenance' ), MGENIUS_Settings::default_title_for( 'coming_soon' ) ), true ) || in_array( trim( $mgenius_title ), $mgenius_en['title'], true ) ) {
             $this->settings['title'] = MGENIUS_Settings::default_title_for( $mgenius_mode );
+        }
+        // v2.9.181 — message par défaut anglais jamais modifié : texte traduit.
+        $mgenius_msg = isset( $this->settings['message'] ) ? trim( wp_strip_all_tags( (string) $this->settings['message'] ) ) : '';
+        if ( in_array( $mgenius_msg, $mgenius_en['message'], true ) ) {
+            $this->settings['message'] = __( 'We are updating our website. We will be back very soon.', '1001web-maintenance-launch-pages' );
         }
     }
 

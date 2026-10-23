@@ -44,6 +44,14 @@ $mgenius_hc_can_run  = ! empty( $mgenius_hc_baseline['usable'] ) && empty( $sett
 		esc_html_e( 'No check yet. Switch maintenance on before an update and off afterwards: your key pages are compared automatically.', '1001web-maintenance-launch-pages' );
 	}
 	?></p>
+	<?php
+	// v2.9.181 — message enregistré dans une autre langue (avant la 2.9.181 : présumé anglais).
+	$mgenius_hc_locale = ! empty( $mgenius_hc_result['locale'] ) ? (string) $mgenius_hc_result['locale'] : '';
+	$mgenius_hc_other  = $mgenius_hc_status && ( '' !== $mgenius_hc_locale ? $mgenius_hc_locale !== get_user_locale() : 0 !== strpos( get_user_locale(), 'en' ) );
+	if ( $mgenius_hc_other ) :
+		?>
+	<p class="mg-health-card-lang" id="mg-health-card-lang">ℹ️ <?php esc_html_e( 'This result was recorded in another language. Check again to see it in your language.', '1001web-maintenance-launch-pages' ); ?></p>
+	<?php endif; ?>
 	<ul class="mg-health-card-list" id="mg-health-card-list">
 		<?php
 		if ( ! empty( $mgenius_hc_result['checks'] ) && is_array( $mgenius_hc_result['checks'] ) ) :

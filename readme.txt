@@ -4,7 +4,7 @@ Tags: maintenance mode, coming soon, cache, updates, 503
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.9.180
+Stable tag: 2.9.181
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -169,7 +169,7 @@ The plugin connects to the following services only in the situations described. 
 - Data sent: the visitor's browser downloads the image from that website, which receives the visitor's IP address. Nothing is sent by the plugin itself.
 
 **7. 1001Web support** (optional, only when you send a support request)
-- How: an email is sent to assistance@1001web.ca with your own site's mail configuration. No HTTP request is made to a 1001Web server. The screen also links to client.1001web.ca, our support desk; that is a plain link.
+- How: an email is sent to the 1001Web support team with your own site's mail configuration. No HTTP request is made to a 1001Web server. The screen also links to client.1001web.ca, our support desk; that is a plain link.
 - When: only when you fill in the Request assistance form, confirm your consent and click send.
 - Data sent: your message, the email address you enter, and a technical report (site address, WordPress, PHP and MySQL versions, server software and limits, language and time zone, theme, active and must-use plugins, detected cache plugins, plugin settings state, diagnostic results). The report can be read in full before sending.
 - Privacy policy: https://maintenancegenius.ca/en/privacy-policy/
@@ -205,6 +205,14 @@ The plugin bundles the following code, fonts and photos. Code and fonts are unmo
 - christmas.webp: "Christmas Xmas" by Element5 Digital, https://stocksnap.io/photo/christmas-xmas-EI32JIXJ7Q
 
 == Changelog ==
+
+= 2.9.181 =
+* Support tab, Useful Links: a new button opens the setup wizard again. Nothing changes until its last step, and "Skip wizard" changes nothing.
+* Diagnostic and "Last update check": a result saved in another language is now flagged, with a prompt to run the check again, instead of being shown as is.
+* Visitor page: a title or message still equal to an English default (never edited) now shows the default text in the site language.
+* Diagnostic: with WP-Cron disabled, the check now looks at the task queue. If no task is more than 30 minutes late, it confirms that a server cron job runs them, instead of always warning.
+* Visitor statistics: the numbers no longer overlap their labels, and the "Since" date follows the site date format.
+* Readme: the support request section no longer shows an internal email address.
 
 = 2.9.180 =
 * In Coming Soon mode (and in maintenance without the 503 option), robots.txt now returns a plain "Disallow: /" file and XML sitemaps return 404, instead of the HTML page with a 200 that crawlers read as an invalid file. The 503 maintenance page is unchanged.

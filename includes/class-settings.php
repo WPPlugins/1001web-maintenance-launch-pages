@@ -47,6 +47,31 @@ class MGENIUS_Settings {
     }
 
     /**
+     * v2.9.181 — Titres et messages par défaut ENGLISH, jamais modifiés.
+     * Enregistrés avant que la traduction du site soit installée (ou par les
+     * versions antérieures), ils restaient en anglais sur un site français.
+     * La page visiteur les remplace par le texte par défaut traduit ; un
+     * texte écrit par l'administrateur n'est jamais touché.
+     *
+     * @return array{title:string[], message:string[]}
+     */
+    public static function untouched_english_defaults() {
+        $name = trim( wp_specialchars_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES ) );
+        return array(
+            'title'   => array(
+                'Site Under Maintenance',
+                'Coming soon',
+                $name . ' will be back shortly',
+                $name . ' is coming soon',
+            ),
+            'message' => array(
+                'We are currently performing maintenance. We will be back soon.',
+                'We are updating our website. We will be back very soon.',
+            ),
+        );
+    }
+
+    /**
      * Retourne tous les paramètres par défaut
      * @return array
      */

@@ -311,6 +311,7 @@ jQuery(document).ready(function($) {
         if (!$card.length || !health || !health.status) { return; }
         var i18n = mgeniusAdmin.i18n || {};
         $card.attr('class', 'mg-health-card is-' + health.status);
+        $('#mg-health-card-lang').remove(); // v2.9.181 — résultat neuf, dans la langue de l'utilisateur
         $('#mg-health-card-date').text(i18n.hc_just_now || '');
         var $v = $('#mg-health-card-verdict').empty();
         var label = i18n['hc_' + health.status];
@@ -2839,6 +2840,27 @@ jQuery(document).ready(function($) {
     $(document).on('change', '#mg-stats-enabled', function() {
     });
 
+    // v2.9.181 — rouvrir l'assistant de configuration (rien n'est modifié avant sa dernière étape).
+    $(document).on('click', '#mg-wizard-relaunch', function() {
+        if (!window.mgConfirmGate(this, mgeniusAdmin.i18n.wizard_relaunch_confirm)) {
+            return;
+        }
+        var $btn = $(this).prop('disabled', true);
+        $.post(mgeniusAdmin.ajaxurl, { action: 'mgenius_wizard_reset', nonce: mgeniusAdmin.nonce })
+            .done(function(response) {
+                if (response && response.success) {
+                    window.location.reload();
+                } else {
+                    showNotice((response && response.data && response.data.message) || mgeniusAdmin.i18n.error_generic, 'error');
+                    $btn.prop('disabled', false);
+                }
+            })
+            .fail(function() {
+                showNotice(mgeniusAdmin.i18n.connection_error, 'error');
+                $btn.prop('disabled', false);
+            });
+    });
+
     $(document).on('click', '#mg-reset-stats', function() {
         if (!window.mgConfirmGate(this, mgeniusAdmin.i18n.confirm_reset_stats)) {
             return;
@@ -3358,6 +3380,7 @@ jQuery(document).ready(function($) {
                 return;
             }
             var results = response.data.results;
+            $('#mg-diag-lang-note').remove(); // v2.9.181 — résultat neuf, dans la langue de l'utilisateur
             var $container = $('#mg-diag-results').empty();
             $.each(results.checks, function(id, check) {
                 $container.append(mgDiagRenderItem(id, check));
