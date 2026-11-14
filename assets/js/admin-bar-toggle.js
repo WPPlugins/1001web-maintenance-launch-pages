@@ -200,6 +200,9 @@
                             if (resp.data.notice) {
                                 abToast({ status: 'warn', message: resp.data.notice });
                             }
+                            if (resp.data.info) {
+                                abToast({ status: 'ok', message: resp.data.info });
+                            }
                         } else if (resp && resp.data && resp.data.message) {
                             // Refus du serveur : la raison est affichée.
                             abToast({ status: 'fail', message: resp.data.message });

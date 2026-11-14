@@ -3,7 +3,7 @@
  * Plugin Name: 1001Web Maintenance & Launch Pages
  * Plugin URI: https://maintenancegenius.ca
  * Description: Maintenance and coming soon pages for safe updates: suspends cache plugins, checks the 503 visitors get, flags pages that broke.
- * Version: 2.9.181
+ * Version: 2.9.183
  * Author: 1001Web.ca
  * Author URI: https://www.1001web.ca
  * Text Domain: 1001web-maintenance-launch-pages
@@ -38,7 +38,7 @@ if (!defined('ABSPATH')) {
 // ============================================
 // CONSTANTES
 // ============================================
-define('MGENIUS_VERSION', '2.9.181');
+define('MGENIUS_VERSION', '2.9.183');
 define('MGENIUS_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('MGENIUS_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('MGENIUS_PLUGIN_FILE', __FILE__);
@@ -63,6 +63,7 @@ function mgenius_load_classes() {
         'class-settings.php',
         'class-support.php',     // Assistance guidée + rapport système
         'class-healthcheck.php', // Vérification de sortie de maintenance
+        'class-notifier.php',    // Courriels « prévenez-moi » (v2.9.182)
         'class-main.php',
         'class-admin.php',
         'class-ajax.php',
@@ -118,11 +119,11 @@ function mgenius_on_activation($network_wide = false) {
     // v2.9.180 — multisite non supporte (le .htaccess et les plugins de cache
     // sont partages par tout le reseau) : l'activation sur le reseau est
     // refusee avec une explication, plutot que de laisser un comportement
-    // indefini. Un site seul reste inchange.
-    if ($network_wide && is_multisite()) {
-        deactivate_plugins(plugin_basename(__FILE__), true, true);
+    // indefini. v2.9.182 — l'activation site par site l'est aussi.
+    if (is_multisite()) {
+        deactivate_plugins(plugin_basename(__FILE__), true, (bool) $network_wide);
         wp_die(
-            esc_html__('1001Web Maintenance & Launch Pages cannot be network-activated: on a multisite network the .htaccess file and the cache plugins are shared by every site, so the plugin is not supported there. It was not activated.', '1001web-maintenance-launch-pages'),
+            esc_html__('1001Web Maintenance & Launch Pages cannot be activated on a multisite network: the .htaccess file and the cache plugins are shared by every site of the network, so the plugin is not supported there. It was not activated.', '1001web-maintenance-launch-pages'),
             esc_html__('Plugin not activated', '1001web-maintenance-launch-pages'),
             array('back_link' => true)
         );

@@ -376,11 +376,30 @@ class MGENIUS_Settings {
     }
 
     /**
+     * v2.9.183 — Is maintenance on, as stored in the database right now?
+     * Read with a direct query: no object cache between the question and
+     * the answer. Used to confirm a switch and before « now online » emails.
+     *
+     * @return bool
+     */
+    public static function stored_maintenance_state() {
+        $row = MGENIUS_Notifier::raw_get('mgenius_settings', null);
+        if (is_array($row)) {
+            return !empty($row['maintenance_enabled']);
+        }
+        $fresh = self::load_fresh();
+        return !empty($fresh['maintenance_enabled']);
+    }
+
+    /**
      * Reglages que seules une entree ou une sortie de maintenance
      * changent (interrupteur, assistant, planification, fin du compte a
      * rebours, activation et desactivation de l'extension).
      */
     const TRANSITION_KEYS = ['maintenance_enabled', 'schedule_auto_on', 'schedule_started'];
+
+    /** v2.9.182 — Most « notify me » subscribers kept at once. */
+    const NOTIFY_MAX = 500;
 
     /** Raison du dernier echec de save() : 'busy' ou 'db'. */
     private static $save_error = '';
@@ -963,10 +982,32 @@ class MGENIUS_Settings {
      * même mécanisme que les stats).
      * @param string $email Email validé (is_email déjà passé par l'appelant)
      * @param string $visitor_ip IP brute (sera hashée ici)
-     * @return string 'added' | 'duplicate' | 'error'
+     * @return string 'added' | 'duplicate' | 'full' | 'error'
      */
     public static function add_notification_email( $email, $visitor_ip = '' ) {
+        // v2.9.183 — the list is read and written under a short lock: a
+        // signup and the return of unsent addresses cannot erase each other.
+        if ( ! MGENIUS_Main::lock( 'subscribers', 3 ) ) {
+            return 'error';
+        }
+        $result = self::add_notification_email_locked( $email, $visitor_ip );
+        MGENIUS_Main::unlock( 'subscribers' );
+        return $result;
+    }
+
+    /**
+     * @param string $email      Address.
+     * @param string $visitor_ip Visitor IP address.
+     * @return string 'added', 'duplicate', 'full' or 'error'.
+     */
+    private static function add_notification_email_locked( $email, $visitor_ip ) {
         $emails = self::get_notification_emails();
+
+        // v2.9.182 — limited list: bots can no longer make it grow without
+        // end (and make the end of maintenance slow).
+        if ( count( $emails ) >= self::NOTIFY_MAX ) {
+            return 'full';
+        }
 
         foreach ( $emails as $email_data ) {
             if ( isset( $email_data['email'] ) && $email_data['email'] === $email ) {

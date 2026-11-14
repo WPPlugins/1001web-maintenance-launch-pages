@@ -380,6 +380,196 @@ class MGENIUS_Main {
     }
 
     /**
+     * v2.9.183 — Switches maintenance on or off: the one path used by the
+     * settings screen and the admin bar, and available to other code.
+     *
+     * Takes the transition lock, records the key pages (on), suspends or
+     * restores the caches, queues the subscriber emails (off), then reads
+     * the state back from the database: 'enabled' is what is really stored,
+     * never what was asked. The caller checks permissions.
+     *
+     * @param bool  $enable True to switch maintenance on.
+     * @param array $args   'keep_baseline' (bool): keep the key pages
+     *                      recorded earlier; 'verify' (bool, default true):
+     *                      run the visitor check (on) or the page
+     *                      comparison (off) right away.
+     * @return array {
+     *     ok (bool), code ('' | 'already_off' | 'busy' | 'no_direct_access' |
+     *     'save_busy' | 'save_failed' | 'not_applied'), was (bool|null),
+     *     enabled (bool|null), changed (bool), repaired (bool),
+     *     countdown_ended (bool), notify (array|null), notify_busy (bool),
+     *     visitor (array|null),
+     *     health (array|null)
+     * }
+     */
+    public static function switch_maintenance($enable, $args = array()) {
+        $enable = (bool) $enable;
+        $args   = is_array($args) ? $args : array();
+        $verify = !array_key_exists('verify', $args) || !empty($args['verify']);
+        $result = array(
+            'ok'              => false,
+            'code'            => '',
+            'was'             => null,
+            'enabled'         => null,
+            'changed'         => false,
+            'repaired'        => false,
+            'countdown_ended' => false,
+            'notify'          => null,
+            'notify_busy'     => false,
+            'visitor'         => null,
+            'health'          => null,
+        );
+
+        // Une seule entree ou sortie de maintenance a la fois : le verrou
+        // est pris avant de lire et d'enregistrer l'etat.
+        if (!self::begin_transition()) {
+            $result['code'] = 'busy';
+            return $result;
+        }
+
+        $settings = MGENIUS_Settings::load_fresh();
+        $was      = !empty($settings['maintenance_enabled']);
+        $result['was']     = $was;
+        $result['enabled'] = $was;
+
+        // Deja hors maintenance : aucune purge des caches du site en ligne,
+        // mais ce qu'une maintenance precedente a laisse (reglages de cache
+        // coupes, regles .htaccess retirees) est remis.
+        if (!$was && !$enable) {
+            $result['repaired'] = (bool) self::repair_offline_state();
+            self::end_transition();
+            $result['ok']   = true;
+            $result['code'] = 'already_off';
+            return $result;
+        }
+
+        // Sans acces direct aux fichiers, les plugins de cache ne peuvent
+        // pas etre suspendus sans risque : la maintenance n'est pas activee.
+        if ($enable && !$was && !self::filesystem_ready()) {
+            self::end_transition();
+            $result['code'] = 'no_direct_access';
+            return $result;
+        }
+
+        // Releve de reference AVANT de couper : le site est encore servi
+        // normalement, c'est le seul moment ou la mesure a du sens.
+        if (!$was && $enable) {
+            if (empty($args['keep_baseline']) || !MGENIUS_Healthcheck::keep_baseline()) {
+                MGENIUS_Healthcheck::capture_baseline();
+            }
+        }
+
+        $settings['maintenance_enabled'] = $enable;
+        // Geste manuel : la planification ne pilote plus cet etat.
+        $settings['schedule_auto_on'] = false;
+
+        // Un compte a rebours deja echu couperait la maintenance a la
+        // premiere visite publique : il est desactive, et on le dit.
+        if ($enable && self::countdown_end_is_past($settings)) {
+            $settings['countdown_enabled'] = false;
+            $result['countdown_ended']     = true;
+        }
+
+        if (!MGENIUS_Settings::save($settings)) {
+            $result['code'] = ('busy' === MGENIUS_Settings::last_save_error()) ? 'save_busy' : 'save_failed';
+            self::end_transition();
+            return $result;
+        }
+
+        self::flush_all_caches();
+
+        // Abonnes places dans la file d'envoi sous le verrou ; les
+        // courriels partent apres l'avoir libere.
+        $notify_queued = 0;
+        if ($was && !$enable) {
+            $notify_queued = MGENIUS_Notifier::enqueue_subscribers('manual');
+            // Another request was sending: the subscribers stay in the list.
+            $result['notify_busy'] = MGENIUS_Notifier::was_busy();
+        }
+        self::end_transition();
+
+        // The state is read back, straight from the database (a persistent
+        // object cache is not asked): a success is never announced on trust.
+        $now = MGENIUS_Settings::stored_maintenance_state();
+        $result['enabled'] = $now;
+        $result['changed'] = ($now !== $was);
+        if ($now !== $enable) {
+            $result['code'] = 'not_applied';
+            return $result;
+        }
+        $result['ok'] = true;
+
+        if (!$was && $now && $verify) {
+            // Ce que recoit reellement un visiteur anonyme (page, HTTP 503,
+            // Retry-After, non mise en cache), verifie depuis le serveur.
+            $result['visitor'] = MGENIUS_Healthcheck::check_visitor_view();
+        }
+
+        if ($was && !$now) {
+            if ($notify_queued > 0) {
+                $result['notify'] = MGENIUS_Notifier::process();
+                if (is_array($result['notify']) && !empty($result['notify']['done'])) {
+                    // Rendu a l'appelant : pas une seconde fois a l'ecran.
+                    MGENIUS_Notifier::take_result_message();
+                }
+            }
+            if ($verify) {
+                // Le site vient de redevenir public : on rejoue le releve
+                // et on compare.
+                $result['health'] = MGENIUS_Healthcheck::verify();
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * v2.9.182 — Named lock for other classes (subscriber emails).
+     *
+     * @param string $name Lock name.
+     * @param int    $wait Seconds to wait for it (0: give up at once).
+     * @return bool
+     */
+    public static function lock($name, $wait = 0) {
+        return self::acquire_lock($name, (int) $wait);
+    }
+
+    /**
+     * v2.9.183 — Long work under a lock (subscriber emails): the lock's time
+     * is renewed so that it is not taken over as abandoned after 5 minutes.
+     *
+     * @param string $name Lock name.
+     * @return bool False when the lock is no longer ours: the caller stops.
+     */
+    public static function renew_lock($name) {
+        global $wpdb;
+        if (empty(self::$locks[$name]) || empty(self::$lock_values[$name])) {
+            return false;
+        }
+        $old   = self::$lock_values[$name];
+        $parts = explode('|', $old, 2);
+        $new   = time() . '|' . (isset($parts[1]) ? $parts[1] : '');
+        if ($new === $old) {
+            return true;
+        }
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Lock renewed by its owner only.
+        $done = $wpdb->query($wpdb->prepare("UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND option_value = %s", $new, 'mgenius_lock_' . $name, $old));
+        wp_cache_delete('mgenius_lock_' . $name, 'options');
+        if (!$done) {
+            return false;
+        }
+        self::$lock_values[$name] = $new;
+        return true;
+    }
+
+    /**
+     * @param string $name Lock name.
+     */
+    public static function unlock($name) {
+        self::release_lock($name);
+    }
+
+    /**
      * Transition demandee par l'administrateur : attend son tour.
      *
      * @return bool
@@ -694,9 +884,20 @@ class MGENIUS_Main {
         add_action('admin_notices', [__CLASS__, 'cache_warning_notices']);
         add_action('admin_enqueue_scripts', [__CLASS__, 'cache_warning_script']);
         add_action('admin_init', [__CLASS__, 'maybe_repair_offline_state']);
+        // v2.9.182 — before/after comparison when WP-Cron did not run it,
+        // and subscriber emails still waiting to be sent.
+        add_action('admin_init', [__CLASS__, 'maybe_run_missed_exit_check']);
+        add_action('admin_init', ['MGENIUS_Notifier', 'maybe_continue']);
+        add_action('mgenius_notify_continue', ['MGENIUS_Notifier', 'process']);
         add_action('wp_ajax_mgenius_dismiss_cache_warning', [__CLASS__, 'ajax_dismiss_cache_warning']);
 
         if (!empty(self::$settings['maintenance_enabled'])) {
+            // v2.9.182 — comments, trackbacks and pingbacks never reach
+            // template_redirect: closed to anyone who cannot see the site.
+            add_action('pre_comment_on_post', [__CLASS__, 'block_comment_submission'], 1);
+            add_action('pre_trackback_post', [__CLASS__, 'block_trackback'], 1);
+            add_filter('xmlrpc_methods', [__CLASS__, 'remove_pingback_methods']);
+
             // WP-CLI ne purge rien et ne reecrit rien, comme le
             // Cache Guard (« wp core update » pendant une maintenance).
             if (defined('WP_CLI') && WP_CLI) {
@@ -730,6 +931,11 @@ class MGENIUS_Main {
         // first: creating default settings before it hid the user's settings
         // and lost access links and subscribers.
         self::maybe_upgrade_db();
+
+        // v2.9.183 — a queue of « now online » emails left by an earlier
+        // deactivation is not sent now: its addresses go back into the list.
+        MGENIUS_Notifier::abandon();
+        wp_clear_scheduled_hook('mgenius_notify_continue');
 
         if (!get_option('mgenius_settings')) {
             $defaults = MGENIUS_Settings::get_defaults();
@@ -1215,6 +1421,57 @@ class MGENIUS_Main {
     }
 
     /**
+     * v2.9.182 — Comment form (wp-comments-post.php) during maintenance:
+     * refused with a 503 before anything is saved, unless the visitor can
+     * see the site.
+     *
+     * @param int $comment_post_id Post ID.
+     */
+    public static function block_comment_submission($comment_post_id) {
+        $settings = MGENIUS_Settings::load_fresh();
+        if (empty($settings['maintenance_enabled']) || self::visitor_can_see_site($settings, self::post_uri($comment_post_id))) {
+            return;
+        }
+        MGENIUS_Cache_Guard::send_retry_after($settings);
+        wp_die(
+            esc_html__('This site is in maintenance mode. Comments are closed for now. Please come back later.', '1001web-maintenance-launch-pages'),
+            esc_html__('Maintenance', '1001web-maintenance-launch-pages'),
+            array('response' => 503)
+        );
+    }
+
+    /**
+     * v2.9.182 — Trackbacks (wp-trackback.php) during maintenance: refused
+     * with the trackback error answer, nothing is saved.
+     *
+     * @param int $trackback_post_id Post ID.
+     */
+    public static function block_trackback($trackback_post_id) {
+        $settings = MGENIUS_Settings::load_fresh();
+        if (empty($settings['maintenance_enabled']) || self::visitor_can_see_site($settings, self::post_uri($trackback_post_id))) {
+            return;
+        }
+        trackback_response(1, esc_html__('This site is in maintenance mode. Please come back later.', '1001web-maintenance-launch-pages'));
+    }
+
+    /**
+     * v2.9.182 — Pingbacks (xmlrpc.php) during maintenance: the two pingback
+     * methods are removed for anyone who cannot see the site. The other
+     * XML-RPC methods are left as they are (Jetpack, mobile apps).
+     *
+     * @param array $methods XML-RPC methods.
+     * @return array
+     */
+    public static function remove_pingback_methods($methods) {
+        $settings = MGENIUS_Settings::load_fresh();
+        if (empty($settings['maintenance_enabled']) || self::visitor_can_see_site($settings)) {
+            return $methods;
+        }
+        unset($methods['pingback.ping'], $methods['pingback.extensions.getPingbacks']);
+        return $methods;
+    }
+
+    /**
      * v2.9.174 — During maintenance, the core content routes (/wp/v2/...)
      * answer 503 to visitors who could not see the site either: not logged
      * in, not on the whitelisted IPs, without a valid access link or visitor
@@ -1243,11 +1500,17 @@ class MGENIUS_Main {
         if (self::rest_user_has_access($settings) || self::request_has_visitor_access($settings)) {
             return $result;
         }
-        return new WP_Error(
+        // v2.9.182 — Retry-After, like the maintenance page.
+        $response = rest_convert_error_to_response(new WP_Error(
             'mgenius_maintenance',
             __('This site is in maintenance mode. Please come back later.', '1001web-maintenance-launch-pages'),
             array('status' => 503)
-        );
+        ));
+        $retry = MGENIUS_Cache_Guard::retry_after_seconds($settings);
+        if ($retry > 0) {
+            $response->header('Retry-After', (string) $retry);
+        }
+        return $response;
     }
 
     /**
@@ -1278,6 +1541,71 @@ class MGENIUS_Main {
     }
 
     /**
+     * v2.9.182 — Would this request see the real site during maintenance?
+     * Same access rules as check_maintenance() (the blacklist is not looked
+     * at here), without side effects: administrator,
+     * role on the whitelist, whitelisted IP, whitelisted user agent,
+     * whitelisted address (when $uri is given), valid access link or visitor
+     * password cookie. Used for comments, trackbacks, pingbacks and fatal
+     * error pages, which never reach template_redirect.
+     *
+     * @param array       $settings Plugin settings.
+     * @param string|bool|null $uri v2.9.183 — address the request is about
+     *                              (the post a comment is sent to), or true
+     *                              for the address of the request itself.
+     *                              Null: the address whitelist is not used.
+     * @return bool
+     */
+    public static function visitor_can_see_site($settings, $uri = null) {
+        if (function_exists('is_user_logged_in') && is_user_logged_in()) {
+            if (current_user_can('manage_options')) {
+                return true;
+            }
+            if (!empty($settings['whitelist_enabled'])) {
+                $user = wp_get_current_user();
+                foreach ((array) ($settings['whitelist_roles'] ?? ['administrator']) as $role) {
+                    if (is_string($role) && in_array($role, (array) $user->roles, true)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        if (!empty($settings['whitelist_enabled'])) {
+            $own_request = (true === $uri);
+            if ($own_request) {
+                $uri = self::request_uri();
+            }
+            if (is_string($uri) && '' !== $uri
+                && self::is_url_whitelisted($uri, $settings['whitelist_urls'] ?? [], (string) wp_parse_url(home_url('/'), PHP_URL_PATH))
+                && (!$own_request || !self::request_selects_other_content())) {
+                return true;
+            }
+            $user_agent = isset($_SERVER['HTTP_USER_AGENT']) ? sanitize_text_field(wp_unslash($_SERVER['HTTP_USER_AGENT'])) : '';
+            if (self::is_in_list($user_agent, $settings['whitelist_user_agents'] ?? [])) {
+                return true;
+            }
+        }
+        return self::request_has_visitor_access($settings);
+    }
+
+    /**
+     * v2.9.183 — Address of a post, for the address whitelist.
+     *
+     * @param int $post_id Post ID.
+     * @return string|null
+     */
+    private static function post_uri($post_id) {
+        $link = $post_id ? get_permalink((int) $post_id) : false;
+        // An address in query form (« /?p=123 », plain permalinks) has the
+        // path of the home page: whitelisting « / » must not open the
+        // comments of every post.
+        if (!$link || false !== strpos((string) $link, '?')) {
+            return null;
+        }
+        return (string) $link;
+    }
+
+    /**
      * v2.9.174 — Read-only check used by the REST filter: does this request
      * carry an access that would show it the real site (whitelisted IP,
      * valid access link cookie, valid visitor password cookie)? Same cookie
@@ -1287,7 +1615,7 @@ class MGENIUS_Main {
      * @param array $settings Plugin settings.
      * @return bool
      */
-    private static function request_has_visitor_access($settings) {
+    public static function request_has_visitor_access($settings) {
         $client_ip = self::get_client_ip();
         if (!empty($settings['whitelist_enabled']) && self::is_ip_in_list($client_ip, $settings['whitelist_ips'] ?? [])) {
             return true;
@@ -1452,7 +1780,7 @@ class MGENIUS_Main {
             return;
         }
 
-        $emails = [];
+        $notify_queued = 0;
         if ($start_due) {
             MGENIUS_Healthcheck::capture_baseline();
             $settings = MGENIUS_Settings::load_fresh();
@@ -1474,13 +1802,9 @@ class MGENIUS_Main {
             MGENIUS_Settings::save($settings);
             update_option('mgenius_auto_ended', array('time' => time(), 'by' => 'schedule'), false);
             self::flush_all_caches();
-            // Liste des abonnes prise et videe sous le verrou,
-            // courriels envoyes apres l'avoir libere (comme a la fin du compte
-            // a rebours) : un envoi lent ne bloque plus l'administrateur.
-            $emails = MGENIUS_Settings::get_notification_emails();
-            if (!empty($emails)) {
-                MGENIUS_Settings::set_notification_emails([]);
-            }
+            // Liste des abonnes placee dans la file d'envoi sous le
+            // verrou, courriels envoyes apres l'avoir libere (v2.9.182).
+            $notify_queued = MGENIUS_Notifier::enqueue_subscribers('schedule');
             self::schedule_exit_check();
             self::debug_log('Scheduled maintenance ended');
         }
@@ -1488,8 +1812,8 @@ class MGENIUS_Main {
         self::$settings = MGENIUS_Settings::load_fresh();
         self::release_lock('transition');
 
-        if (!empty($emails) && class_exists('MGENIUS_Ajax')) {
-            MGENIUS_Ajax::send_notifications($emails);
+        if (!empty($notify_queued)) {
+            MGENIUS_Notifier::process();
         }
     }
 
@@ -1500,6 +1824,33 @@ class MGENIUS_Main {
         if (!wp_next_scheduled('mgenius_post_exit_check')) {
             wp_schedule_single_event(time() + 30, 'mgenius_post_exit_check');
         }
+        // v2.9.182 — remembered, so that an administrator visit runs it
+        // when WP-Cron does not (DISABLE_WP_CRON without a system cron).
+        MGENIUS_Notifier::raw_set('mgenius_exit_check_due', time() + 30);
+    }
+
+    /**
+     * v2.9.182 — The comparison was due more than 5 minutes ago and WP-Cron
+     * has not run it: an administrator's visit runs it, once.
+     */
+    public static function maybe_run_missed_exit_check() {
+        if (wp_doing_ajax() || !current_user_can('manage_options')) {
+            return;
+        }
+        $due = (int) MGENIUS_Notifier::raw_get('mgenius_exit_check_due', 0);
+        if ($due <= 0 || time() < $due + 5 * MINUTE_IN_SECONDS) {
+            return;
+        }
+        // v2.9.183 — two administrator pages opened together: one runs it.
+        if (!self::acquire_lock('exit_check')) {
+            return;
+        }
+        if ((int) MGENIUS_Notifier::raw_get('mgenius_exit_check_due', 0) > 0) {
+            MGENIUS_Notifier::raw_delete('mgenius_exit_check_due');
+            wp_clear_scheduled_hook('mgenius_post_exit_check');
+            MGENIUS_Healthcheck::run_scheduled_verify();
+        }
+        self::release_lock('exit_check');
     }
 
     /**
@@ -1659,6 +2010,14 @@ class MGENIUS_Main {
      * Logger un blocage
      */
     private static function log_blocked($ip, $user_agent, $reason) {
+        // v2.9.182 — one entry per address and reason every 10 minutes: a
+        // bot hammering the site no longer rewrites the log on each request.
+        $throttle = 'mgenius_bl_logged_' . md5($ip . '|' . $reason);
+        if (get_transient($throttle)) {
+            return;
+        }
+        set_transient($throttle, 1, 10 * MINUTE_IN_SECONDS);
+
         $logs = get_option('mgenius_blacklist_logs', []);
         // Corrupted value (not a list): start a new log instead of a fatal
         // error on every blocked request.
@@ -1925,11 +2284,8 @@ class MGENIUS_Main {
             return;
         }
 
-        $notification_emails = MGENIUS_Settings::get_notification_emails();
-        $email_count = count($notification_emails);
-        
-        self::debug_log('Countdown ended - ' . $email_count . ' email(s) to send');
-        
+        self::debug_log('Countdown ended');
+
         $settings['maintenance_enabled'] = false;
         $settings['schedule_auto_on']    = false;
         
@@ -1947,11 +2303,13 @@ class MGENIUS_Main {
         // Comparaison avant/apres, en tache de fond.
         self::schedule_exit_check();
         
-        MGENIUS_Settings::set_notification_emails( [] );
+        // v2.9.182 — subscribers moved into the send queue under the lock,
+        // emails sent after it is released.
+        $notify_queued = MGENIUS_Notifier::enqueue_subscribers('countdown');
         self::release_lock('transition');
-        
-        if (!empty($notification_emails)) {
-            self::send_countdown_notifications($notification_emails);
+
+        if ($notify_queued > 0) {
+            MGENIUS_Notifier::process();
         }
         
         self::debug_log('Maintenance switched off automatically at ' . gmdate('Y-m-d H:i:s') . ' UTC');
@@ -1963,53 +2321,6 @@ class MGENIUS_Main {
         exit;
     }
     
-    /**
-     * Envoie les notifications email aux inscrits
-     * @param array $emails Liste des emails à notifier
-     */
-    private static function send_countdown_notifications($emails) {
-        if (empty($emails)) {
-            return;
-        }
-        
-        $site_name = get_bloginfo('name');
-        $site_url = home_url();
-        
-        /* translators: %s: site name */
-        $subject = sprintf(__('🎉 %s is now online!', '1001web-maintenance-launch-pages'), $site_name);
-        
-        $message = sprintf(
-            /* translators: 1: site name, 2: site URL */
-            __("Hello,\n\nGreat news! The site %1\$s is now online.\n\nYou can visit it right now:\n%2\$s\n\nThank you for your patience!\n\n---\nThis email was sent automatically because you requested to be notified.", '1001web-maintenance-launch-pages'),
-            $site_name,
-            $site_url
-        );
-        
-        $headers = [
-            'Content-Type: text/plain; charset=UTF-8',
-            'From: ' . $site_name . ' <' . get_option('admin_email') . '>'
-        ];
-        
-        $sent_count = 0;
-        $failed_count = 0;
-        
-        foreach ($emails as $email_data) {
-            $email = $email_data['email'] ?? '';
-            if (!empty($email) && is_email($email)) {
-                // Aucune adresse dans le journal (donnee personnelle).
-                if (wp_mail($email, $subject, $message, $headers)) {
-                    $sent_count++;
-                    // Envoi reussi : compte dans le resume ci-dessous.
-                } else {
-                    $failed_count++;
-                    self::debug_log('An email could not be sent');
-                }
-            }
-        }
-        
-        self::debug_log('Result - ' . $sent_count . ' sent, ' . $failed_count . ' failed');
-    }
-
     /**
      * Affiche la page de maintenance
      */
@@ -2682,6 +2993,10 @@ class MGENIUS_Main {
         delete_transient('mgenius_guard_purged');
         delete_transient('mgenius_guard_dirs_purged');
         wp_clear_scheduled_hook('mgenius_post_exit_check');
+        // v2.9.183 — subscribers still waiting for their email go back into
+        // the list: nothing is sent weeks later, at the next activation.
+        MGENIUS_Notifier::abandon();
+        wp_clear_scheduled_hook('mgenius_notify_continue');
         if ($locked) {
             self::release_lock('transition');
         }

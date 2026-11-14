@@ -642,7 +642,9 @@ jQuery(document).ready(function($) {
                           .addClass(enabled ? 'active' : 'inactive');
                     if (enabled && isCS) { $badge.addClass('coming-soon'); }
                     $('#mg-mode-label').text(isCS ? (mgeniusAdmin.i18n.coming_soon_mode || 'COMING SOON MODE') : (mgeniusAdmin.i18n.maintenance_mode || 'MAINTENANCE MODE'));
-                    showNotice(response.data.message, 'success');
+                    // v2.9.183 — one confirmation holding both sentences: a
+                    // second « success » notice would replace the first.
+                    showNotice(response.data.info ? (response.data.message + ' ' + response.data.info) : response.data.message, 'success');
                     if (typeof window.mgAdminBarSet === 'function') { window.mgAdminBarSet(!!response.data.enabled); }
                     if (response.data.notice) { showNotice(response.data.notice, 'warning'); }
                     mgShowVisitorCheck(response.data.visitor);
@@ -1519,6 +1521,11 @@ jQuery(document).ready(function($) {
         if (f) { showNotice(f, 'success'); }
     }, 300);
 
+    // v2.9.183 — text (translations, field values) inserted into HTML.
+    function mgEsc(text) {
+        return $('<span>').text(text == null ? '' : String(text)).html();
+    }
+
     function showNotice(message, type) {
         var $container = $('#mg-notice-container');
 
@@ -1727,9 +1734,9 @@ jQuery(document).ready(function($) {
                     $('#mg-lottie-dropzone-content').html(
                         '<div style="font-size: 40px; margin-bottom: 10px;">📁</div>' +
                         '<p style="color: #666; margin: 0; font-size: 14px;">' +
-                        '<strong>'+mgeniusAdmin.i18n.drag_drop+'</strong> '+mgeniusAdmin.i18n.your_file_here +
+                        '<strong>'+mgEsc(mgeniusAdmin.i18n.drag_drop)+'</strong> '+mgEsc(mgeniusAdmin.i18n.your_file_here) +
                         '</p>' +
-                        '<p style="color: #999; margin: 5px 0 0 0; font-size: 12px;">'+mgeniusAdmin.i18n.or_click_select+'</p>'
+                        '<p style="color: #999; margin: 5px 0 0 0; font-size: 12px;">'+mgEsc(mgeniusAdmin.i18n.or_click_select)+'</p>'
                     );
                     $('#mg-lottie-actions').hide();
                     $('#mg-lottie-preview').empty();
@@ -1929,6 +1936,12 @@ jQuery(document).ready(function($) {
 
     // Anciens chargeurs de journaux retires : ils visaient des
     // elements absents et inseraient des donnees de visiteurs en HTML.
+    // v2.9.183 — the Refresh button of the blocked-attempts log had no
+    // handler: it reloads the screen, which rebuilds the log.
+    $('#mg-refresh-logs').on('click', function() {
+        window.location.reload();
+    });
+
     $('#mg-clear-logs').on('click', function() {
         if (!window.mgConfirmGate(this, mgeniusAdmin.i18n.confirm_clear_logs)) {
             return;
@@ -2434,9 +2447,9 @@ jQuery(document).ready(function($) {
         $('#mg-lottie-dropzone-content').html(
             '<div style="font-size: 40px; margin-bottom: 10px;">📁</div>' +
             '<p style="color: #666; margin: 0; font-size: 14px;">' +
-            '<strong>'+mgeniusAdmin.i18n.drag_drop+'</strong> '+mgeniusAdmin.i18n.your_file_here +
+            '<strong>'+mgEsc(mgeniusAdmin.i18n.drag_drop)+'</strong> '+mgEsc(mgeniusAdmin.i18n.your_file_here) +
             '</p>' +
-            '<p style="color: #999; margin: 5px 0 0 0; font-size: 12px;">'+mgeniusAdmin.i18n.or_click_select+'</p>'
+            '<p style="color: #999; margin: 5px 0 0 0; font-size: 12px;">'+mgEsc(mgeniusAdmin.i18n.or_click_select)+'</p>'
         ).show();
         $('#mg-lottie-upload-progress').hide();
         $('#mg-lottie-progress-bar').css('width', '0%');
@@ -2669,8 +2682,8 @@ jQuery(document).ready(function($) {
                         if ($('.mg-custom-preset-card').length === 0) {
                             $('#mg-custom-presets-list').html(
                                 '<p class="mg-no-presets" style="color: #666; font-style: italic; padding: 15px; background: #f5f5f5; border-radius: 8px; text-align: center;">' +
-                                ''+mgeniusAdmin.i18n.no_custom_presets+'<br>' +
-                                ''+mgeniusAdmin.i18n.configure_design_hint+'</p>'
+                                ''+mgEsc(mgeniusAdmin.i18n.no_custom_presets)+'<br>' +
+                                ''+mgEsc(mgeniusAdmin.i18n.configure_design_hint)+'</p>'
                             );
                         }
                     });
@@ -2917,9 +2930,9 @@ jQuery(document).ready(function($) {
             var $status = $('#mg-schedule-status');
             $status.html(
                 '<p style="margin: 0; font-size: 13px; color: #2e7d32;">' +
-                '<strong>📊 '+mgeniusAdmin.i18n.schedule_configured+'</strong><br>' +
-                '🟢 '+mgeniusAdmin.i18n.start_label+' ' + formatDate(startDate) + ' '+mgeniusAdmin.i18n.at+' ' + (startTime || '00:00') + '<br>' +
-                '🔴 '+mgeniusAdmin.i18n.end_label+' ' + formatDate(endDate) + ' '+mgeniusAdmin.i18n.at+' ' + (endTime || '00:00') + '<br>' +
+                '<strong>📊 '+mgEsc(mgeniusAdmin.i18n.schedule_configured)+'</strong><br>' +
+                '🟢 '+mgEsc(mgeniusAdmin.i18n.start_label)+' ' + mgEsc(formatDate(startDate)) + ' '+mgEsc(mgeniusAdmin.i18n.at)+' ' + mgEsc(startTime || '00:00') + '<br>' +
+                '🔴 '+mgEsc(mgeniusAdmin.i18n.end_label)+' ' + mgEsc(formatDate(endDate)) + ' '+mgEsc(mgeniusAdmin.i18n.at)+' ' + mgEsc(endTime || '00:00') + '<br>' +
                 '<em>💾 ' + $('<span>').text(mgeniusAdmin.i18n.save_to_activate || 'Changes are saved automatically').html() + '</em></p>'
             );
         }

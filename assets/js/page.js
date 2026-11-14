@@ -63,7 +63,10 @@ document.addEventListener('click', function(e) {
         const diff = targetTimestamp - now;
 
         if (diff <= 0) {
-            if (autoDisable) {
+            // v2.9.183 — ended: the timer stops (it used to schedule a new
+            // redirect every second).
+            if (timer) { clearInterval(timer); timer = null; }
+            if (autoDisable && mgeniusRedirectAllowed()) {
                 countdownEl.innerHTML = '<div class="mg-countdown-ended">🚀 ' + mgeniusI18n.redirectingHtml + '</div>';
                 setTimeout(function() {
                     window.location.href = homeUrl;
@@ -90,8 +93,24 @@ document.addEventListener('click', function(e) {
         if (secondsEl && showSeconds) secondsEl.textContent = String(seconds).padStart(2, '0');
     }
 
+    // v2.9.183 — a visitor whose clock runs ahead of the server would be
+    // sent back to this page again and again: at most 3 redirects per
+    // countdown and browser tab, then the end text is shown.
+    function mgeniusRedirectAllowed() {
+        try {
+            var key = 'mgeniusCountdownRedirects_' + targetTimestamp;
+            var done = parseInt(window.sessionStorage.getItem(key) || '0', 10) || 0;
+            if (done >= 3) { return false; }
+            window.sessionStorage.setItem(key, String(done + 1));
+        } catch (e) { /* storage unavailable: redirect as before */ }
+        return true;
+    }
+
+    var timer = null;
     updateCountdown();
-    setInterval(updateCountdown, 1000);
+    if (targetTimestamp - Date.now() > 0) {
+        timer = setInterval(updateCountdown, 1000);
+    }
 })();
 
 function mgeniusOnNotifyTurnstileSuccess(token) {
@@ -300,7 +319,8 @@ function mgeniusOnVisitorTurnstileSuccess(token) {
                         if (response.success) {
                             setTimeout(function() {
                                 if (window.location.search.indexOf('mgenius_preview') !== -1) {
-                                    window.location.href = '/';
+                                    // v2.9.183 — site address, also right in a subfolder.
+                                    window.location.href = mgeniusPage.homeUrl || '/';
                                 } else {
                                     window.location.reload();
                                 }

@@ -226,7 +226,7 @@ $mgenius_kb = array(
 				'kw'    => 'notify me subscribers email list collect export csv back online',
 				'body'  => array(
 					array( 'p', __( 'In <strong>General &gt; Email Notifications</strong> (Expert mode), enable the "Notify me" form. Visitors leave their email address on the maintenance page.', '1001web-maintenance-launch-pages' ) ),
-					array( 'p', __( 'When maintenance ends, whether you switch it off or the countdown ends it, every subscriber receives an email. You can export the list as CSV or clear it.', '1001web-maintenance-launch-pages' ) ),
+					array( 'p', __( 'When maintenance ends, whether you switch it off or a countdown or schedule ends it, each subscriber is emailed (at most 50 per request, the rest in the next minutes). An address whose email could not be sent is put back in the list, and you see how many emails were sent and how many failed. If maintenance is switched on again before the end, the sending stops and the subscribers not written to yet go back into the list. The list holds up to 500 addresses. You can export it as CSV or clear it.', '1001web-maintenance-launch-pages' ) ),
 				),
 			),
 			array(

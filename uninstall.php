@@ -80,6 +80,14 @@ if ($mgenius_purge) {
         // Avertissements d'ecriture et verrou de transition.
         'mgenius_cache_warnings',
         'mgenius_lock_transition',
+        // v2.9.182 — subscriber emails and missed comparison.
+        'mgenius_lock_notify',
+        'mgenius_lock_subscribers',
+        'mgenius_lock_exit_check',
+        'mgenius_notify_queue',
+        'mgenius_notify_progress',
+        'mgenius_notify_result',
+        'mgenius_exit_check_due',
         'mgenius_legacy_prefix',
 
         // Options laissees par des versions anterieures (modules retires,
@@ -134,15 +142,17 @@ if ($mgenius_purge) {
     // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall cleanup
     $wpdb->query(
         $wpdb->prepare(
-            "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
+            "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s",
             $wpdb->esc_like( '_transient_mgenius_' ) . '%',
-            $wpdb->esc_like( '_transient_timeout_mgenius_' ) . '%'
+            $wpdb->esc_like( '_transient_timeout_mgenius_' ) . '%',
+            $wpdb->esc_like( 'mgenius_fail_all_' ) . '%'
         )
     );
 }
 
 // === TACHES PROGRAMMEES (toujours) ===
 wp_clear_scheduled_hook('mgenius_post_exit_check');
+wp_clear_scheduled_hook('mgenius_notify_continue');
 
 // === ACCES AUX FICHIERS ===
 // Acces direct confirme seulement. Sans lui, WP_Filesystem() sans

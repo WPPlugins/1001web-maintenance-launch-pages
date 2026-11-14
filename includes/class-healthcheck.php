@@ -651,6 +651,9 @@ class MGENIUS_Healthcheck {
      * ou de plage planifiée) : rien ne ralentit le visiteur qui la déclenche.
      */
     public static function run_scheduled_verify() {
+        // v2.9.182 — done (or no longer needed): the administrator-visit
+        // fallback does not run it a second time.
+        MGENIUS_Notifier::raw_delete('mgenius_exit_check_due');
         // Maintenance rallumée entre-temps : toutes les pages répondraient 503.
         $settings = MGENIUS_Settings::load_fresh();
         if (!empty($settings['maintenance_enabled'])) {

@@ -661,14 +661,14 @@ class MGENIUS_Admin {
         $wp_admin_bar->add_node([
             'id'     => 'mgenius-settings',
             'parent' => 'mgenius-bar',
-            'title'  => '<span style="' . $icon_style . '" class="dashicons-admin-generic"></span>' . __('Settings', '1001web-maintenance-launch-pages'),
+            'title'  => '<span style="' . $icon_style . '" class="dashicons-admin-generic"></span>' . esc_html__('Settings', '1001web-maintenance-launch-pages'),
             'href'   => $settings_url,
         ]);
 
         $wp_admin_bar->add_node([
             'id'     => 'mgenius-preview',
             'parent' => 'mgenius-bar',
-            'title'  => '<span style="' . $icon_style . '" class="dashicons-visibility"></span>' . __('Preview', '1001web-maintenance-launch-pages'),
+            'title'  => '<span style="' . $icon_style . '" class="dashicons-visibility"></span>' . esc_html__('Preview', '1001web-maintenance-launch-pages'),
             'href'   => $preview_url,
             'meta'   => [
                 'target' => '_blank',
@@ -677,7 +677,7 @@ class MGENIUS_Admin {
 
         $toggle_icon = $is_active ? 'dashicons-no' : 'dashicons-yes';
         $toggle_color = $is_active ? 'color:#dc3545;' : 'color:#4CAF50;';
-        $toggle_text = $is_active ? __('Disable', '1001web-maintenance-launch-pages') : __('Enable', '1001web-maintenance-launch-pages');
+        $toggle_text = $is_active ? esc_html__('Disable', '1001web-maintenance-launch-pages') : esc_html__('Enable', '1001web-maintenance-launch-pages');
         
         $wp_admin_bar->add_node([
             'id'     => 'mgenius-toggle',

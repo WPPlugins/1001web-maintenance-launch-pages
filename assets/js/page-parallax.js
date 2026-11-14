@@ -8,6 +8,11 @@
     var intensity = (window.mgeniusParallax ? window.mgeniusParallax.intensity : 50) / 100;
     var maxMove = 20 * intensity;
 
+    var hasBgImage = false;
+    try {
+        hasBgImage = window.getComputedStyle(body).backgroundImage.indexOf('url(') !== -1;
+    } catch (e) { hasBgImage = false; }
+
     body.classList.add('mg-parallax-enabled');
 
     document.addEventListener('mousemove', function(e) {
@@ -18,9 +23,10 @@
             container.style.transform = 'translate(' + (x * maxMove * -0.5) + 'px, ' + (y * maxMove * -0.5) + 'px)';
         }
 
-        var bg = document.querySelector('.maintenance-wrapper');
-        if (bg) {
-            bg.style.backgroundPosition = (50 + x * maxMove) + '% ' + (50 + y * maxMove) + '%';
+        // v2.9.183 — the background image is on <body> (the old
+        // .maintenance-wrapper element no longer exists).
+        if (hasBgImage) {
+            body.style.backgroundPosition = (50 + x * maxMove) + '% ' + (50 + y * maxMove) + '%';
         }
     });
 })();

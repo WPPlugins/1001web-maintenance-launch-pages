@@ -52,6 +52,23 @@ class MGENIUS_Frontend {
         return strtolower($host) === strtolower((string) $site_host);
     }
 
+    /**
+     * v2.9.183 — A URL placed inside a CSS url('…'): the characters that
+     * would close the string or the function are percent-encoded (an HTML
+     * entity is not decoded inside a style sheet).
+     *
+     * @param string $url URL.
+     * @return string
+     */
+    private static function css_url($url) {
+        $url = esc_url_raw((string) $url);
+        return str_replace(
+            array('\\', "'", '"', '(', ')', ' ', "\n", "\r"),
+            array('%5C', '%27', '%22', '%28', '%29', '%20', '', ''),
+            $url
+        );
+    }
+
     public function __construct($settings) {
         $this->settings = $settings;
         // v2.9.175 — un titre jamais modifié suit le mode affiché.
@@ -210,7 +227,7 @@ class MGENIUS_Frontend {
             $background_css = "
                 background-image:
                     linear-gradient({$bg_overlay_rgba}, {$bg_overlay_rgba}),
-                    url('" . esc_url($bg_image_url) . "');
+                    url('" . self::css_url($bg_image_url) . "');
                 background-size: cover;
                 background-position: center;
                 background-attachment: fixed;
@@ -958,6 +975,7 @@ class MGENIUS_Frontend {
         'mgenius-mm-core',
         'var mgeniusPage = ' . wp_json_encode( array(
             'ajaxUrl' => admin_url( 'admin-ajax.php' ),
+            'homeUrl' => home_url( '/' ),
             'i18n'    => array(
                 'send'              => __( 'Send', '1001web-maintenance-launch-pages' ),
                 'enter'             => __( 'Enter', '1001web-maintenance-launch-pages' ),

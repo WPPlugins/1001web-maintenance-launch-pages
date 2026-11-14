@@ -599,9 +599,19 @@ class MGENIUS_Diagnostic {
                     );
                 }
             }
+            if (!is_array($mgenius_queue) || empty($mgenius_queue)) {
+                // v2.9.183 — empty queue: nothing is late, and nothing
+                // proves a server cron job either.
+                return self::result('warn',
+                    __('WP-Cron is disabled in wp-config.php', '1001web-maintenance-launch-pages'),
+                    __('No task is scheduled right now, so nothing shows whether a server cron job calls wp-cron.php. Without one, the page comparison after a scheduled or countdown end waits for the next visit of an administrator to the dashboard.', '1001web-maintenance-launch-pages'),
+                    __('Confirm a real cron job calls wp-cron.php every few minutes, or remove DISABLE_WP_CRON.', '1001web-maintenance-launch-pages'),
+                    __('DISABLE_WP_CRON is true — WordPress will not trigger cron on page loads.', '1001web-maintenance-launch-pages')
+                );
+            }
             return self::result('warn',
                 __('WP-Cron is disabled in wp-config.php', '1001web-maintenance-launch-pages'),
-                __('Some scheduled tasks are more than 30 minutes late, so no server cron job seems to call wp-cron.php. Without one, the background page comparison after a scheduled or countdown end will not run.', '1001web-maintenance-launch-pages'),
+                __('Some scheduled tasks are more than 30 minutes late, so no server cron job seems to call wp-cron.php. Without one, the page comparison after a scheduled or countdown end waits for the next visit of an administrator to the dashboard.', '1001web-maintenance-launch-pages'),
                 __('Confirm a real cron job calls wp-cron.php every few minutes, or remove DISABLE_WP_CRON.', '1001web-maintenance-launch-pages'),
                 __('DISABLE_WP_CRON is true — WordPress will not trigger cron on page loads.', '1001web-maintenance-launch-pages')
             );

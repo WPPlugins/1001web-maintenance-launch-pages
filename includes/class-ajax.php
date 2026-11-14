@@ -10,6 +10,9 @@ if (!defined('ABSPATH')) {
 
 class MGENIUS_Ajax {
 
+    /** v2.9.182 — Failed visitor passwords, all addresses together, per 15 minutes. */
+    const VISITOR_LOGIN_MAX_ALL = 50;
+
     /**
      * Enregistre les hooks AJAX
      */
@@ -267,25 +270,33 @@ class MGENIUS_Ajax {
             wp_send_json_error(['message' => __('Permission denied', '1001web-maintenance-launch-pages')]);
         }
 
-        // Une seule entree ou sortie de maintenance a la fois : le
-        // verrou est pris avant de lire et d'enregistrer l'etat.
-        if (!MGENIUS_Main::begin_transition()) {
-            wp_send_json_error(['message' => self::busy_message()]);
+        // v2.9.183 — the switch itself lives in MGENIUS_Main::switch_maintenance():
+        // one path for every caller, and the state is read back from the
+        // database before anything is announced.
+        $result = MGENIUS_Main::switch_maintenance(self::post_bool('enabled'), [
+            'keep_baseline' => self::post_bool('keep_baseline'),
+        ]);
+
+        if (!$result['ok']) {
+            switch ($result['code']) {
+                case 'busy':
+                    wp_send_json_error(['message' => self::busy_message()]);
+                    break;
+                case 'no_direct_access':
+                    wp_send_json_error(['message' => self::no_direct_access_message()]);
+                    break;
+                case 'save_busy':
+                    wp_send_json_error(['message' => __('Your changes were not saved: another maintenance operation is in progress. Please try again in a few minutes.', '1001web-maintenance-launch-pages')]);
+                    break;
+                default:
+                    wp_send_json_error(['message' => __('Your changes could not be saved to the database. Please try again.', '1001web-maintenance-launch-pages')]);
+            }
         }
 
-        $settings = MGENIUS_Settings::load_fresh();
-        $was_enabled = !empty($settings['maintenance_enabled']);
-        $will_enable = self::post_bool('enabled');
-
-        // Deja hors maintenance (deux onglets, barre d'outils
-        // perimee) : aucune purge des caches du site en ligne, mais ce qu'une
-        // maintenance precedente a laisse (reglages de cache coupes, regles
-        // .htaccess retirees) est remis.
-        if (!$was_enabled && !$will_enable) {
-            $repaired = MGENIUS_Main::repair_offline_state();
-            MGENIUS_Main::end_transition();
+        // Deja hors maintenance (deux onglets, barre d'outils perimee).
+        if ('already_off' === $result['code']) {
             $notices = MGENIUS_Main::cache_warning_messages();
-            if ($repaired && empty($notices)) {
+            if ($result['repaired'] && empty($notices)) {
                 $notices[] = __('Maintenance mode was already off. The cache settings and .htaccess rules that an earlier maintenance had suspended were put back.', '1001web-maintenance-launch-pages');
             }
             wp_send_json_success([
@@ -294,80 +305,42 @@ class MGENIUS_Ajax {
                 'visitor'  => null,
                 'baseline' => null,
                 'notice'   => implode(' ', $notices),
+                'info'     => '',
                 'message'  => __('Maintenance mode disabled', '1001web-maintenance-launch-pages'),
             ]);
-        }
-
-        // Sans acces direct aux fichiers, les plugins de cache ne
-        // peuvent pas etre suspendus sans risque : la maintenance n'est pas
-        // activee, et on le dit.
-        if ($will_enable && !$was_enabled && !MGENIUS_Main::filesystem_ready()) {
-            MGENIUS_Main::end_transition();
-            wp_send_json_error(['message' => self::no_direct_access_message()]);
-        }
-
-        // Relevé de référence AVANT de couper : le site est encore servi
-        // normalement, c'est le seul moment où la mesure a du sens.
-        if (!$was_enabled && $will_enable) {
-            // « Put the site back in maintenance » après une casse : la
-            // référence prise quand le site était sain est gardée.
-            if (!self::post_bool('keep_baseline') || !MGENIUS_Healthcheck::keep_baseline()) {
-                MGENIUS_Healthcheck::capture_baseline();
-            }
-        }
-
-        $settings['maintenance_enabled'] = $will_enable;
-        // Geste manuel : la planification ne pilote plus cet etat.
-        $settings['schedule_auto_on'] = false;
-
-        // Activer la maintenance avec un compte a rebours deja
-        // echu la faisait couper aussitot par la premiere visite publique.
-        // Ce compte a rebours est termine : on le desactive et on le dit.
-        $countdown_notice = '';
-        if ($will_enable && MGENIUS_Main::countdown_end_is_past($settings)) {
-            $settings['countdown_enabled'] = false;
-            $countdown_notice = __('Your countdown had already ended, so it was turned off. Maintenance stays on until you disable it or set a new countdown.', '1001web-maintenance-launch-pages');
-        }
-
-        // Ecriture refusee par la base : on le dit, rien n'est
-        // bascule (le verrou est libere a l'arret de la requete).
-        self::save_settings_or_fail($settings);
-
-        MGENIUS_Main::flush_all_caches();
-        MGENIUS_Main::end_transition();
-
-        $health  = null;
-        $visitor = null;
-
-        // Juste après l'activation : ce que reçoit réellement un
-        // visiteur anonyme (page, HTTP 503, Retry-After, non mise en cache),
-        // vérifié depuis le serveur et affiché tout de suite.
-        if (!$was_enabled && $settings['maintenance_enabled']) {
-            $visitor = MGENIUS_Healthcheck::check_visitor_view();
-        }
-
-        if ($was_enabled && !$settings['maintenance_enabled']) {
-            self::send_notifications();
-            // Le site vient de redevenir public : on rejoue le relevé et on
-            // compare. Une régression est signalée tout de suite, pas par le
-            // client trois jours plus tard.
-            $health = MGENIUS_Healthcheck::verify();
         }
 
         // Problemes d'ecriture (.htaccess, fichiers de cache) affiches
         // tout de suite, en plus de l'avis dans l'administration.
         $notices = MGENIUS_Main::cache_warning_messages();
-        if ('' !== $countdown_notice) {
-            array_unshift($notices, $countdown_notice);
+        if ($result['countdown_ended']) {
+            array_unshift($notices, __('Your countdown had already ended, so it was turned off. Maintenance stays on until you disable it or set a new countdown.', '1001web-maintenance-launch-pages'));
+        }
+
+        // Subscriber emails: a warning when some failed, plain information
+        // when all were sent.
+        $info = '';
+        if (is_array($result['notify'])) {
+            $notify_message = MGENIUS_Notifier::result_message($result['notify']);
+            if (!empty($result['notify']['failed'])) {
+                $notices[] = $notify_message;
+            } else {
+                $info = $notify_message;
+            }
+        }
+
+        if (!empty($result['notify_busy'])) {
+            $notices[] = __('The subscribers were not emailed this time: the list was in use by another request. They stay in the list and will be emailed the next time maintenance ends.', '1001web-maintenance-launch-pages');
         }
 
         wp_send_json_success([
-            'enabled' => $settings['maintenance_enabled'],
-            'health'  => $health,
-            'visitor' => $visitor,
-            'baseline' => $settings['maintenance_enabled'] ? MGENIUS_Healthcheck::baseline_summary() : null,
+            'enabled' => $result['enabled'],
+            'health'  => $result['health'],
+            'visitor' => $result['visitor'],
+            'baseline' => $result['enabled'] ? MGENIUS_Healthcheck::baseline_summary() : null,
             'notice'  => implode(' ', $notices),
-            'message' => $settings['maintenance_enabled'] ? __('Maintenance mode enabled', '1001web-maintenance-launch-pages') : __('Maintenance mode disabled', '1001web-maintenance-launch-pages')
+            'info'    => $info,
+            'message' => $result['enabled'] ? __('Maintenance mode enabled', '1001web-maintenance-launch-pages') : __('Maintenance mode disabled', '1001web-maintenance-launch-pages')
         ]);
     }
 
@@ -993,6 +966,44 @@ class MGENIUS_Ajax {
      */
     
     // VISITEUR — Login par mot de passe + Turnstile
+    /**
+     * v2.9.183 — One more failed visitor password, all addresses together,
+     * in the current 15-minute window. The row is created if missing, then
+     * incremented by the database itself (atomic); rows of earlier windows
+     * are removed.
+     *
+     * @return int Failures in the current window.
+     */
+    private static function count_global_login_failure() {
+        global $wpdb;
+        $name = self::global_login_counter_name();
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Counter row, created once per window.
+        $wpdb->query($wpdb->prepare("INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, '0', 'no')", $name));
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Atomic increment.
+        $wpdb->query($wpdb->prepare("UPDATE {$wpdb->options} SET option_value = option_value + 1 WHERE option_name = %s", $name));
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Counter read back.
+        $count = (int) $wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name = %s LIMIT 1", $name));
+        if (1 === $count) {
+            // First failure of a window: the rows of earlier windows go.
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Cleanup of earlier counter rows.
+            $old = $wpdb->get_col($wpdb->prepare("SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like('mgenius_fail_all_') . '%'));
+            foreach ((array) $old as $old_name) {
+                if (is_string($old_name) && $old_name !== $name && 0 === strpos($old_name, 'mgenius_fail_all_')) {
+                    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Cleanup of earlier counter rows.
+                    $wpdb->delete($wpdb->options, ['option_name' => $old_name], ['%s']);
+                }
+            }
+        }
+        return $count;
+    }
+
+    /**
+     * @return string Counter row of the current 15-minute window.
+     */
+    public static function global_login_counter_name() {
+        return 'mgenius_fail_all_' . (int) floor(time() / (15 * MINUTE_IN_SECONDS));
+    }
+
     public static function visitor_login() {
         header('Content-Type: application/json; charset=utf-8');
 
@@ -1000,6 +1011,15 @@ class MGENIUS_Ajax {
         $ip_hash = md5($ip . 'mgenius_salt');
         $transient_key = 'mgenius_login_attempts_' . $ip_hash;
         $lockout_key = 'mgenius_lockout_' . $ip_hash;
+
+        // v2.9.182 — limit for all addresses together, on top of the limit
+        // per IP address: changing address no longer gives more attempts.
+        if (get_transient('mgenius_lockout_all')) {
+            wp_send_json_error([
+                'message' => __('Too many attempts. Try again in 15 minutes.', '1001web-maintenance-launch-pages'),
+                'locked'  => true
+            ]);
+        }
 
         $lockout_until = get_transient($lockout_key);
         if ($lockout_until) {
@@ -1060,6 +1080,15 @@ class MGENIUS_Ajax {
             $attempts = (int) get_transient($transient_key);
             $attempts++;
             set_transient($transient_key, $attempts, 15 * MINUTE_IN_SECONDS);
+
+            // v2.9.182 — failed attempts from every address, in a fixed
+            // 15-minute window.
+            // v2.9.183 — counted in the database, one statement per
+            // failure: requests arriving together cannot skip a count.
+            if (self::count_global_login_failure() >= self::VISITOR_LOGIN_MAX_ALL) {
+                // The value is the end of the lock, shown to the administrator.
+                set_transient('mgenius_lockout_all', time() + 15 * MINUTE_IN_SECONDS, 15 * MINUTE_IN_SECONDS);
+            }
 
             if ($attempts >= 5) {
                 $lockout_until = time() + (15 * MINUTE_IN_SECONDS);
@@ -1324,7 +1353,14 @@ class MGENIUS_Ajax {
             wp_send_json_error(['message' => __('Permission denied', '1001web-maintenance-launch-pages')]);
         }
 
-        if ( ! MGENIUS_Settings::set_notification_emails( [] ) ) {
+        // v2.9.183 — the addresses waiting for their « now online » email
+        // are part of what « Clear list » removes.
+        $mgenius_cleared = false;
+        if ( MGENIUS_Notifier::clear_queue() && MGENIUS_Main::lock( 'subscribers', 3 ) ) {
+            $mgenius_cleared = (bool) MGENIUS_Settings::set_notification_emails( [] );
+            MGENIUS_Main::unlock( 'subscribers' );
+        }
+        if ( ! $mgenius_cleared ) {
             wp_send_json_error(['message' => __('Deletion failed. Please try again.', '1001web-maintenance-launch-pages')]);
         }
 
@@ -1371,75 +1407,13 @@ class MGENIUS_Ajax {
         if ( 'error' === $mgenius_add_result ) {
             wp_send_json_error(['message' => __('Registration failed. Please try again.', '1001web-maintenance-launch-pages')]);
         }
+        if ( 'full' === $mgenius_add_result ) {
+            wp_send_json_error(['message' => __('The notification list is full. Please come back later.', '1001web-maintenance-launch-pages')]);
+        }
 
         // 'added' et 'duplicate' → même réponse (pas de fuite d'info sur les inscrits).
         wp_send_json_success(['message' => $settings['notification_success_msg'] ?? __('Thank you! You will be notified.', '1001web-maintenance-launch-pages')]);
     }
-
-    /**
-     * Envoyer les notifications par email lors de la désactivation de la maintenance
-     *
-     * $emails : liste deja prise (et videe) par l'appelant sous le
-     * verrou de transition (fin de plage planifiee) ; elle est alors envoyee
-     * telle quelle. Sans argument : la liste enregistree, videe apres l'envoi.
-     *
-     * @param array|null $emails Abonnes a prevenir.
-     */
-    public static function send_notifications($emails = null) {
-        $from_list = !is_array($emails);
-        if ($from_list) {
-            $emails = MGENIUS_Settings::get_notification_emails();
-        }
-
-        if (empty($emails)) {
-            return;
-        }
-
-        $email_count = count($emails);
-        self::debug_log('Manual deactivation - ' . $email_count . ' email(s) to send');
-
-        $site_name = get_bloginfo('name');
-        $site_url = home_url();
-        /* translators: %s: site name */
-        $subject = sprintf(__('🎉 %s is now online!', '1001web-maintenance-launch-pages'), $site_name);
-        
-        $message = sprintf(
-            /* translators: 1: site name, 2: site URL */
-            __("Hello,\n\nGreat news! The site %1\$s is now online.\n\nYou can visit it right now:\n%2\$s\n\nThank you for your patience!\n\n---\nThis email was sent automatically because you requested to be notified.", '1001web-maintenance-launch-pages'),
-            $site_name,
-            $site_url
-        );
-
-        $headers = [
-            'Content-Type: text/plain; charset=UTF-8',
-            'From: ' . $site_name . ' <' . get_option('admin_email') . '>'
-        ];
-
-        $sent_count = 0;
-        $failed_count = 0;
-        
-        foreach ($emails as $email_data) {
-            $email = $email_data['email'] ?? '';
-            if (!empty($email) && is_email($email)) {
-                // Aucune adresse dans le journal (donnee personnelle).
-                if (wp_mail($email, $subject, $message, $headers)) {
-                    $sent_count++;
-                    // Envoi reussi : compte dans le resume ci-dessous.
-                } else {
-                    $failed_count++;
-                    self::debug_log('An email could not be sent');
-                }
-            }
-        }
-
-        if ($from_list) {
-            MGENIUS_Settings::set_notification_emails( [] );
-        }
-
-        self::debug_log('Result - ' . $sent_count . ' sent, ' . $failed_count . ' failed');
-    }
-
-
 
     /**
      * Champs à sauvegarder dans un preset

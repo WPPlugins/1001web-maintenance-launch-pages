@@ -15,6 +15,113 @@ if (!defined('ABSPATH')) {
 
 class MGENIUS_Cache_Guard {
 
+    /** Settings read by run() when maintenance is on, else null. */
+    private static $settings = null;
+
+    /**
+     * v2.9.182 — Retry-After for the 503 answers that are not the
+     * maintenance page itself (REST API, comments, fatal error): the delay
+     * chosen in the settings, like the maintenance page; 0 = no header.
+     *
+     * @param array $settings Plugin settings.
+     * @return int Seconds (0: no Retry-After header).
+     */
+    public static function retry_after_seconds($settings) {
+        $hours = is_array($settings) ? absint($settings['retry_after_hours'] ?? 0) : 0;
+        return $hours * HOUR_IN_SECONDS;
+    }
+
+    /**
+     * Sends Retry-After when a delay is set and headers can still be sent.
+     *
+     * @param array $settings Plugin settings.
+     */
+    public static function send_retry_after($settings) {
+        $seconds = self::retry_after_seconds($settings);
+        if ($seconds > 0 && !headers_sent()) {
+            header('Retry-After: ' . $seconds);
+        }
+    }
+
+    /**
+     * v2.9.182 — Does a fatal error page during maintenance have to be
+     * replaced? Only for someone who would not see the site.
+     *
+     * Before WordPress knows who is logged in (error while the plugins are
+     * loading), a login cookie keeps the WordPress error page: the cookie
+     * cannot be checked yet, and that page is what everyone got before.
+     *
+     * @return bool
+     */
+    private static function fatal_shows_maintenance() {
+        if (!is_array(self::$settings) || empty(self::$settings['maintenance_enabled'])) {
+            return false;
+        }
+        if (!class_exists('MGENIUS_Main') && function_exists('mgenius_load_classes')) {
+            mgenius_load_classes();
+        }
+        if (!class_exists('MGENIUS_Main')) {
+            return true;
+        }
+        if (did_action('plugins_loaded') && function_exists('wp_get_current_user')) {
+            return !MGENIUS_Main::visitor_can_see_site(self::$settings, true);
+        }
+        foreach (array_keys($_COOKIE) as $mgenius_cookie) {
+            if (is_string($mgenius_cookie) && 0 === strpos($mgenius_cookie, 'wordpress_logged_in_')) {
+                return false;
+            }
+        }
+        return !MGENIUS_Main::request_has_visitor_access(self::$settings);
+    }
+
+    /**
+     * Filter wp_php_error_args: 503 + Retry-After + no-store.
+     *
+     * @param array $args  wp_die() arguments.
+     * @param array $error Error details.
+     * @return array
+     */
+    public static function fatal_error_args($args, $error) {
+        if (!self::fatal_shows_maintenance()) {
+            return $args;
+        }
+        $args = is_array($args) ? $args : array();
+        $args['response'] = 503;
+        self::send_retry_after(self::$settings);
+        // wp_die() sends nocache_headers() after this filter.
+        add_filter('nocache_headers', [__CLASS__, 'no_store_headers']);
+        return $args;
+    }
+
+    /**
+     * Filter wp_php_error_message: neutral text, no technical detail.
+     *
+     * @param string $message Error page HTML.
+     * @param array  $error   Error details.
+     * @return string
+     */
+    public static function fatal_error_message($message, $error) {
+        if (!self::fatal_shows_maintenance()) {
+            return $message;
+        }
+        // Translations are loaded on demand from « init » on (WordPress 6.7+).
+        $mgenius_text = did_action('init')
+            ? __('This site is temporarily unavailable. Please come back later.', '1001web-maintenance-launch-pages')
+            : 'This site is temporarily unavailable. Please come back later.';
+        return '<p>' . esc_html($mgenius_text) . '</p>';
+    }
+
+    /**
+     * Filter nocache_headers: no-store, like the maintenance page.
+     *
+     * @param array $headers Headers.
+     * @return array
+     */
+    public static function no_store_headers($headers) {
+        $headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0';
+        return $headers;
+    }
+
     /**
      * Appele une fois, au chargement du fichier principal du plugin.
      */
@@ -41,6 +148,13 @@ class MGENIUS_Cache_Guard {
         $row = $wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name = %s LIMIT 1", 'mgenius_settings'));
         $settings = is_string($row) ? maybe_unserialize($row) : null;
         if (empty($settings) || !is_array($settings) || empty($settings['maintenance_enabled'])) return;
+
+        // v2.9.182 — a fatal error in another plugin during maintenance:
+        // visitors who cannot see the site get a 503 with Retry-After and a
+        // neutral message instead of the WordPress error page (HTTP 500).
+        self::$settings = $settings;
+        add_filter('wp_php_error_args', [__CLASS__, 'fatal_error_args'], 10, 2);
+        add_filter('wp_php_error_message', [__CLASS__, 'fatal_error_message'], 10, 2);
 
         // Constantes standard lues par les plugins de cache : leur nom est impose.
         // phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound

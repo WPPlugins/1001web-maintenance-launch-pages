@@ -139,6 +139,36 @@ $wizard_needed = !$wizard_completed;
             </div>
             <?php endif; ?>
 
+            <?php
+            // v2.9.182 — result of the subscriber emails sent after an
+            // automatic end of maintenance, shown once.
+            $mgenius_notify_text = class_exists('MGENIUS_Notifier') ? MGENIUS_Notifier::take_result_message() : '';
+            if ('' !== $mgenius_notify_text) :
+            ?>
+            <div class="mg-auto-ended" role="status"><?php echo esc_html($mgenius_notify_text); ?></div>
+            <?php endif; ?>
+
+            <?php
+            // v2.9.183 — the visitor password form is locked for everyone
+            // after too many wrong passwords: the administrator is told.
+            $mgenius_lock_all = (int) get_transient('mgenius_lockout_all');
+            if ($mgenius_lock_all > 0) :
+                $mgenius_lock_text = $mgenius_lock_all > time()
+                    ? sprintf(
+                        /* translators: 1: number of failed attempts, 2: time of day */
+                        __('The visitor password form is locked for all visitors until %2$s: %1$d wrong passwords were entered within 15 minutes. It unlocks by itself. Access links, the IP whitelist and logged-in users are not affected.', '1001web-maintenance-launch-pages'),
+                        (int) MGENIUS_Ajax::VISITOR_LOGIN_MAX_ALL,
+                        wp_date(get_option('time_format'), $mgenius_lock_all)
+                    )
+                    : sprintf(
+                        /* translators: %d: number of failed attempts */
+                        __('The visitor password form is locked for all visitors for up to 15 minutes: %d wrong passwords were entered within 15 minutes. It unlocks by itself. Access links, the IP whitelist and logged-in users are not affected.', '1001web-maintenance-launch-pages'),
+                        (int) MGENIUS_Ajax::VISITOR_LOGIN_MAX_ALL
+                    );
+            ?>
+            <div class="mg-auto-ended" role="alert"><?php echo esc_html($mgenius_lock_text); ?></div>
+            <?php endif; ?>
+
             <!-- Navigation par onglets -->
             <div class="mg-tabs-wrapper">
                 <!-- Barre de recherche réglages -->
