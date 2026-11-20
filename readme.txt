@@ -4,7 +4,7 @@ Tags: maintenance mode, coming soon, cache, updates, 503
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.9.183
+Stable tag: 2.9.184
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -213,6 +213,10 @@ The plugin bundles the following code, fonts and photos. Code and fonts are unmo
 - christmas.webp: "Christmas Xmas" by Element5 Digital, https://stocksnap.io/photo/christmas-xmas-EI32JIXJ7Q
 
 == Changelog ==
+
+= 2.9.184 =
+* Maintenance: the 503 answers of the maintenance page, the REST API and the comment form now carry an "X-MG-Maintenance: 1" header, so a monitoring service can tell a planned maintenance from an outage. It is never sent with a PHP fatal error, nor in Coming Soon mode (HTTP 200).
+* For developers: switch_maintenance() accepts "no_capture" with "keep_baseline": when no usable reference exists, none is recorded instead of measuring a site that may be broken. The result tells which reference is used ("baseline").
 
 = 2.9.183 =
 Version 2.9.182 was not released: its changes are part of this version.

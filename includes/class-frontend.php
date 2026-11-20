@@ -96,6 +96,7 @@ class MGENIUS_Frontend {
             status_header( 200 );
         } else {
             status_header(503);
+            MGENIUS_Cache_Guard::send_maintenance_header();
             if (!empty($this->settings['retry_after_hours'])) {
                 $retry_seconds = intval($this->settings['retry_after_hours']) * 3600;
                 // v2.9.174 — when the end is known (countdown that ends the

@@ -32,6 +32,18 @@ class MGENIUS_Cache_Guard {
     }
 
     /**
+     * v2.9.184 — Marks an intended maintenance 503 (page, REST API,
+     * comment form) with « X-MG-Maintenance: 1 », so that a monitoring
+     * service (Uptime GENIUS) can tell a planned maintenance from an outage.
+     * Never sent on a PHP fatal error: see fatal_error_args().
+     */
+    public static function send_maintenance_header() {
+        if (!headers_sent()) {
+            header('X-MG-Maintenance: 1');
+        }
+    }
+
+    /**
      * Sends Retry-After when a delay is set and headers can still be sent.
      *
      * @param array $settings Plugin settings.
@@ -82,6 +94,11 @@ class MGENIUS_Cache_Guard {
      * @return array
      */
     public static function fatal_error_args($args, $error) {
+        // v2.9.184 — a fatal error is never a planned maintenance: the
+        // header set earlier in this request (maintenance page) is removed.
+        if (!headers_sent()) {
+            header_remove('X-MG-Maintenance');
+        }
         if (!self::fatal_shows_maintenance()) {
             return $args;
         }

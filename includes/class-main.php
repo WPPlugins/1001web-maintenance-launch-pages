@@ -390,7 +390,10 @@ class MGENIUS_Main {
      *
      * @param bool  $enable True to switch maintenance on.
      * @param array $args   'keep_baseline' (bool): keep the key pages
-     *                      recorded earlier; 'verify' (bool, default true):
+     *                      recorded earlier; 'no_capture' (bool, v2.9.184,
+     *                      with keep_baseline): when no usable reference
+     *                      exists, record none instead of measuring a site
+     *                      that may be broken; 'verify' (bool, default true):
      *                      run the visitor check (on) or the page
      *                      comparison (off) right away.
      * @return array {
@@ -399,7 +402,8 @@ class MGENIUS_Main {
      *     enabled (bool|null), changed (bool), repaired (bool),
      *     countdown_ended (bool), notify (array|null), notify_busy (bool),
      *     visitor (array|null),
-     *     health (array|null)
+     *     health (array|null),
+     *     baseline ('' | 'captured' | 'kept' | 'none') (v2.9.184)
      * }
      */
     public static function switch_maintenance($enable, $args = array()) {
@@ -418,6 +422,7 @@ class MGENIUS_Main {
             'notify_busy'     => false,
             'visitor'         => null,
             'health'          => null,
+            'baseline'        => '',
         );
 
         // Une seule entree ou sortie de maintenance a la fois : le verrou
@@ -454,8 +459,16 @@ class MGENIUS_Main {
         // Releve de reference AVANT de couper : le site est encore servi
         // normalement, c'est le seul moment ou la mesure a du sens.
         if (!$was && $enable) {
-            if (empty($args['keep_baseline']) || !MGENIUS_Healthcheck::keep_baseline()) {
+            if (!empty($args['keep_baseline']) && MGENIUS_Healthcheck::keep_baseline()) {
+                $result['baseline'] = 'kept';
+            } elseif (!empty($args['keep_baseline']) && !empty($args['no_capture'])) {
+                // v2.9.184 — the caller (a breakage was seen) asks never to
+                // take the current, possibly broken, site as the reference.
+                MGENIUS_Healthcheck::clear_baseline();
+                $result['baseline'] = 'none';
+            } else {
                 MGENIUS_Healthcheck::capture_baseline();
+                $result['baseline'] = 'captured';
             }
         }
 
@@ -1433,6 +1446,7 @@ class MGENIUS_Main {
             return;
         }
         MGENIUS_Cache_Guard::send_retry_after($settings);
+        MGENIUS_Cache_Guard::send_maintenance_header();
         wp_die(
             esc_html__('This site is in maintenance mode. Comments are closed for now. Please come back later.', '1001web-maintenance-launch-pages'),
             esc_html__('Maintenance', '1001web-maintenance-launch-pages'),
@@ -1510,6 +1524,8 @@ class MGENIUS_Main {
         if ($retry > 0) {
             $response->header('Retry-After', (string) $retry);
         }
+        // v2.9.184 — planned maintenance, not an outage.
+        $response->header('X-MG-Maintenance', '1');
         return $response;
     }
 

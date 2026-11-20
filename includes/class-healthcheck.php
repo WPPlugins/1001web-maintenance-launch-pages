@@ -405,6 +405,15 @@ class MGENIUS_Healthcheck {
     }
 
     /**
+     * v2.9.184 — Aucune référence : la sortie de maintenance dira qu'aucune
+     * comparaison n'est possible, au lieu de comparer à un site cassé.
+     */
+    public static function clear_baseline() {
+        self::write_option(self::BASELINE_OPTION, []);
+        self::write_option(self::RESULT_OPTION, []);
+    }
+
+    /**
      * Rejoue le relevé après désactivation et compare à la référence.
      *
      * @return array Résultat structuré, prêt pour l'affichage.
