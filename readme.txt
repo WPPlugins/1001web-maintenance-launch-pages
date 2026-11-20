@@ -4,7 +4,7 @@ Tags: maintenance mode, coming soon, cache, updates, 503
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.9.184
+Stable tag: 2.9.185
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -213,6 +213,12 @@ The plugin bundles the following code, fonts and photos. Code and fonts are unmo
 - christmas.webp: "Christmas Xmas" by Element5 Digital, https://stocksnap.io/photo/christmas-xmas-EI32JIXJ7Q
 
 == Changelog ==
+
+= 2.9.185 =
+* Settings screen: hovering a tab (or pressing the down arrow on it) lists its sections; choosing one opens the tab and scrolls to the section. In Simple mode, Expert settings are not listed.
+* Settings screen: the tabs stay at the top of the screen while scrolling (computer screens).
+* Admin bar: the plugin's own logo, in its colour, replaces the wrench icon. In the admin menu, the logo turns white when its item is open or hovered, like the other icons.
+* Sites updated from a version older than 2.9.162: three unused licence options left by those versions are now removed.
 
 = 2.9.184 =
 * Maintenance: the 503 answers of the maintenance page, the REST API and the comment form now carry an "X-MG-Maintenance: 1" header, so a monitoring service can tell a planned maintenance from an outage. It is never sent with a PHP fatal error, nor in Coming Soon mode (HTTP 200).

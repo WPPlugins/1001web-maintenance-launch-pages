@@ -1047,6 +1047,10 @@ class MGENIUS_Main {
             'mg_anthropic_key',
             'mg_license_key',
             'mg_license_valid',
+            // v2.9.185 — left by 2.9.134 and earlier (no secret, no use).
+            'mg_license_activated',
+            'mg_license_info',
+            'mg_license_last_check',
             'mg_remote_config',
             'mg_remote_logs',
             'mg_monitoring_events',
@@ -1106,6 +1110,13 @@ class MGENIUS_Main {
      */
     private static function migrate_legacy_prefix() {
         if (false !== get_option(self::LEGACY_FLAG, false)) {
+            // v2.9.185 — a site migrated by an earlier version: the orphan
+            // options added to the list since then are removed too.
+            if ('migrated' === get_option(self::LEGACY_FLAG, '')) {
+                foreach (self::legacy_orphan_options() as $orphan) {
+                    delete_option($orphan);
+                }
+            }
             return;
         }
         $ours = self::is_legacy_data_ours();

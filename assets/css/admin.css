@@ -3140,3 +3140,31 @@ input[readonly]#mg-countdown-date, input[readonly]#mg-countdown-time { backgroun
 .mg-styles-section .mg-styles-title { margin: 0; font-size: inherit; }
 .mg-style-preview { height: 72px; background-color: #e5e7eb; }
 .mg-style-preview::after { display: none; }
+
+/* v2.9.185 — menu des sections sous chaque onglet (rendu repris de Rapports GENIUS 3.3.3, couleurs MG) */
+.mg-tabs-wrapper { position: sticky; top: 32px; z-index: 99; }   /* onglets collants sous la barre d'administration (ordinateur) */
+.mg-content .mg-accordion { scroll-margin-top: 150px; }
+.mg-tab-caret { font-size: 13px; line-height: 1; color: #F97316; margin-left: 3px; }
+.mg-tab-menu {
+    position: absolute; z-index: 9990; min-width: 250px; max-height: 60vh; overflow-y: auto;
+    margin: 0; padding: 6px; list-style: none; background: #fff;
+    border: 1px solid #e5e7eb; border-top: 3px solid #F97316; border-radius: 0 0 10px 10px;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, .16);
+}
+.mg-tab-menu[hidden] { display: none; }
+.mg-tab-menu li { margin: 0; }
+.mg-tab-menu-item {
+    display: block; width: 100%; padding: 9px 12px; border: 0; border-radius: 6px; background: none;
+    text-align: left; font-size: 13px; font-weight: 500; line-height: 1.4; color: #374151;
+    white-space: nowrap; cursor: pointer;
+}
+.mg-tab-menu-item:hover, .mg-tab-menu-item:focus { background: #fff7ed; color: #c2410c; outline: none; box-shadow: none; }
+.mg-tab-menu-item:focus-visible { box-shadow: 0 0 0 2px #F97316; }
+.mg-accordion.mg-section-flash > .mg-accordion-header { animation: mg-section-flash 1.2s ease-out 1; }
+@keyframes mg-section-flash { 0% { background: #ffedd5; } 100% { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .mg-accordion.mg-section-flash > .mg-accordion-header { animation: none; } }
+@media screen and (max-width: 782px) {
+    .mg-tabs-wrapper { position: relative; top: auto; }   /* mobile : onglets sur plusieurs lignes, on ne les fige pas */
+    .mg-tab-menu { display: none !important; }   /* écran tactile étroit : l'onglet mène à l'écran */
+    .mg-tab-caret { display: none; }
+}

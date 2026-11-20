@@ -106,6 +106,14 @@ class MGENIUS_Admin {
             #toplevel_page_mgenius-settings.wp-has-current-submenu .wp-menu-image img {
                 opacity: 1;
             }
+            /* v2.9.185 — open or hovered item: coloured WordPress background,
+               logo in white like the other icons (same rule as Rapports GENIUS). */
+            #toplevel_page_mgenius-settings:hover .wp-menu-image img,
+            #toplevel_page_mgenius-settings.opensub .wp-menu-image img,
+            #toplevel_page_mgenius-settings.current .wp-menu-image img,
+            #toplevel_page_mgenius-settings.wp-has-current-submenu .wp-menu-image img {
+                filter: brightness(0) invert(1);
+            }
         ';
     }
 
@@ -322,6 +330,14 @@ class MGENIUS_Admin {
             true
         );
         wp_set_script_translations('mgenius-admin-js', '1001web-maintenance-launch-pages');
+        // v2.9.185 — menu of the sections of each tab.
+        wp_enqueue_script(
+            'mgenius-admin-tab-menu',
+            MGENIUS_PLUGIN_URL . 'assets/js/admin-tab-menu.js',
+            ['jquery', 'mgenius-admin-js'],
+            MGENIUS_VERSION . (file_exists(MGENIUS_PLUGIN_DIR . 'assets/js/admin-tab-menu.js') ? '.' . filemtime(MGENIUS_PLUGIN_DIR . 'assets/js/admin-tab-menu.js') : ''),
+            true
+        );
 
         // CSS de l'assistant d'installation : enfilé plutôt qu'écrit dans le
         // template, qui est rendu après admin_enqueue_scripts.
@@ -645,7 +661,9 @@ class MGENIUS_Admin {
         $toggle_html .= '<span class="mg-toggle-label">' . esc_html($is_active ? _x('ON', 'maintenance status', '1001web-maintenance-launch-pages') : _x('OFF', 'maintenance status', '1001web-maintenance-launch-pages')) . '</span>';
         $toggle_html .= '</span>';
 
-        $title = '<span class="ab-icon dashicons-before dashicons-admin-tools"></span>';
+        // v2.9.185 — the extension's real logo, in its own colour (as Rapports
+        // GENIUS does in the admin bar), in place of the wrench icon.
+        $title = '<span class="ab-icon mg-ab-logo" aria-hidden="true"><img src="' . esc_url(MGENIUS_PLUGIN_URL . 'assets/images/mg-icon-256.png') . '" alt="" width="20" height="20" style="width:20px;height:20px;max-width:20px;display:block"></span>';
         $title .= '<span class="ab-label">' . esc_html__('Maintenance', '1001web-maintenance-launch-pages') . '</span>';
         $title .= $toggle_html;
 
@@ -710,7 +728,9 @@ class MGENIUS_Admin {
         // repondait pas en public, et aucun message ne s'affichait. Charge
         // pour les administrateurs seulement (barre d'administration).
         wp_enqueue_script('jquery');
-        wp_enqueue_style( 'mgenius-admin-bar-toggle', MGENIUS_PLUGIN_URL . 'assets/css/admin-bar-toggle.css', array( $mgenius_bar_handle ), MGENIUS_VERSION );
+        // v2.9.185 — version + file date: an edited sheet is never served from an old browser cache.
+        $mgenius_bar_css = MGENIUS_PLUGIN_DIR . 'assets/css/admin-bar-toggle.css';
+        wp_enqueue_style( 'mgenius-admin-bar-toggle', MGENIUS_PLUGIN_URL . 'assets/css/admin-bar-toggle.css', array( $mgenius_bar_handle ), MGENIUS_VERSION . ( file_exists( $mgenius_bar_css ) ? '.' . filemtime( $mgenius_bar_css ) : '' ) );
         wp_enqueue_script( 'mgenius-admin-bar-toggle', MGENIUS_PLUGIN_URL . 'assets/js/admin-bar-toggle.js', array( 'jquery', 'admin-bar' ), MGENIUS_VERSION, true );
         wp_add_inline_script(
             'mgenius-admin-bar-toggle',
