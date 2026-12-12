@@ -3168,3 +3168,13 @@ input[readonly]#mg-countdown-date, input[readonly]#mg-countdown-time { backgroun
     .mg-tab-menu { display: none !important; }   /* écran tactile étroit : l'onglet mène à l'écran */
     .mg-tab-caret { display: none; }
 }
+
+/* v2.9.186 — onglets ajoutés par une extension */
+.mg-tab-ext-badge { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 999px; background: #F59E0B; color: #1e1b4b; font-size: 10px; font-weight: 800; letter-spacing: .5px; line-height: 1.7; vertical-align: 1px; }
+.mg-ext-card { padding: 24px 28px; }
+.mg-ext-card .form-table th { width: 220px; }
+.mg-ext-card h2 { font-size: 1.3em; margin: 1.2em 0 .6em; }
+/* Avec un onglet d'extension : onglets un peu plus serrés pour garder une seule ligne (ordinateur). */
+@media screen and (min-width: 783px) {
+    .mg-tabs:has(.mg-tab-ext) .mg-tab { padding-left: 18px; padding-right: 18px; }
+}

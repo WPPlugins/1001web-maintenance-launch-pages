@@ -3,7 +3,7 @@
  * Plugin Name: 1001Web Maintenance & Launch Pages
  * Plugin URI: https://maintenancegenius.ca
  * Description: Maintenance and coming soon pages for safe updates: suspends cache plugins, checks the 503 visitors get, flags pages that broke.
- * Version: 2.9.185
+ * Version: 2.9.186
  * Author: 1001Web.ca
  * Author URI: https://www.1001web.ca
  * Text Domain: 1001web-maintenance-launch-pages
@@ -38,7 +38,7 @@ if (!defined('ABSPATH')) {
 // ============================================
 // CONSTANTES
 // ============================================
-define('MGENIUS_VERSION', '2.9.185');
+define('MGENIUS_VERSION', '2.9.186');
 define('MGENIUS_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('MGENIUS_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('MGENIUS_PLUGIN_FILE', __FILE__);

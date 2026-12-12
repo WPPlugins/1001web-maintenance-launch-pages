@@ -8,6 +8,12 @@
  * - mgeniusAdmin.version
  */
 
+/* v2.9.186 — jQuery.trim() est déprécié (jQuery Migrate 3.6, WordPress 7.2) et retiré
+   dans jQuery 4 : même résultat que $.trim() (null/undefined → chaîne vide). */
+function mgeniusTrim(v) {
+    return (v === null || v === undefined ? '' : String(v)).trim();
+}
+
 jQuery(document).ready(function($) {
     'use strict';
 
@@ -88,7 +94,11 @@ jQuery(document).ready(function($) {
     // l'assistant) repart sur Général. Plus de mémoire permanente.
     window.mgTabGet = function() {
         var m = /^#tab=([a-z0-9_-]+)$/i.exec(window.location.hash || '');
-        return m ? m[1] : '';
+        if (m) { return m[1]; }
+        // v2.9.186 — a link that lost its #tab= (login redirect, email)
+        // can name the tab in the query string: ?mgenius_tab=…
+        var q = /[?&]mgenius_tab=([a-z0-9_-]+)/i.exec(window.location.search || '');
+        return q ? q[1] : '';
     };
     window.mgTabSet = function(tab) {
         if (!tab) { return; }
@@ -697,7 +707,7 @@ jQuery(document).ready(function($) {
             var isPassword = $input.attr('type') === 'password';
             $input.attr('type', isPassword ? 'text' : 'password');
             $(this).toggleClass('active', isPassword);
-            $input.focus();
+            $input.trigger('focus');
         });
         
         $(document).on('click', '.mg-generate-password', function(e) {
@@ -712,7 +722,7 @@ jQuery(document).ready(function($) {
             $input.val(password).attr('type', 'text');
             $('.mg-toggle-password').addClass('active');
             $('.mg-copy-password').prop('disabled', false);
-            $input.focus().select();
+            $input.trigger('focus').trigger('select');
             showNotice(mgeniusAdmin.i18n.password_generated || 'Password generated!', 'success');
         });
 
@@ -732,7 +742,7 @@ jQuery(document).ready(function($) {
             } else {
                 var $input = $('#mg-visitor-password');
                 var originalType = $input.attr('type');
-                $input.attr('type', 'text').select();
+                $input.attr('type', 'text').trigger('select');
                 document.execCommand('copy');
                 $input.attr('type', originalType);
                 showNotice(mgeniusAdmin.i18n.password_copied || 'Password copied!', 'success');
@@ -2072,10 +2082,10 @@ jQuery(document).ready(function($) {
     // modale-formulaire jamais présente dans le template).
     $('#mg-create-token').on('click', function() {
         var $btn = $(this);
-        var name = $.trim($('#mg-new-token-name').val() || '');
+        var name = mgeniusTrim($('#mg-new-token-name').val() || '');
         if (!name) {
             showNotice(mgeniusAdmin.i18n.token_name_required || 'Name is required', 'error');
-            $('#mg-new-token-name').focus();
+            $('#mg-new-token-name').trigger('focus');
             return;
         }
 
@@ -2341,7 +2351,7 @@ jQuery(document).ready(function($) {
 
     $dropzone.on('click', function(e) {
         if (!$(e.target).is('button')) {
-            $fileInput.click();
+            $fileInput.trigger('click');
         }
     });
 
@@ -2586,7 +2596,7 @@ jQuery(document).ready(function($) {
         var presetName = $('#mg-preset-name').val().trim();
         if (!presetName) {
             showNotice(mgeniusAdmin.i18n.preset_name_required || 'Please enter a name for the preset.', 'error');
-            $('#mg-preset-name').focus();
+            $('#mg-preset-name').trigger('focus');
             return;
         }
 
@@ -2713,7 +2723,7 @@ jQuery(document).ready(function($) {
     });
 
     $('#mg-import-preset-btn').on('click', function() {
-        $('#mg-import-preset-file').click();
+        $('#mg-import-preset-file').trigger('click');
     });
 
     $('#mg-import-preset-file').on('change', function() {
@@ -2984,7 +2994,7 @@ jQuery(document).ready(function($) {
     });
     
     $(document).on('click', '#mg-import-all-settings', function() {
-        $('#mg-import-settings-file').click();
+        $('#mg-import-settings-file').trigger('click');
     });
     
     $(document).on('change', '#mg-import-settings-file', function() {
@@ -3106,7 +3116,7 @@ jQuery(document).ready(function($) {
             // main n'est jamais touché, une note invite à le relire.
             var $mgTitle = $('#mg-title');
             if ($mgTitle.length && mgeniusAdmin.i18n.title_default_mt) {
-                var mgT = $.trim($mgTitle.val());
+                var mgT = mgeniusTrim($mgTitle.val());
                 var mgDefs = [mgeniusAdmin.i18n.title_default_mt, mgeniusAdmin.i18n.title_default_cs];
                 if (mgT === '' || mgDefs.indexOf(mgT) !== -1) {
                     var mgNew = isCS ? mgeniusAdmin.i18n.title_default_cs : mgeniusAdmin.i18n.title_default_mt;
@@ -3338,7 +3348,7 @@ jQuery(document).ready(function($) {
             mgT = setTimeout(function() { mgSearch(v); }, 120);
         });
         $clear.on('click', function() {
-            $search.val(''); mgSearchReset(); $search.focus();
+            $search.val(''); mgSearchReset(); $search.trigger('focus');
         });
         $search.on('keydown', function(e) {
             if (e.key === 'Escape') { $search.val(''); mgSearchReset(); }
@@ -3508,18 +3518,18 @@ jQuery(function($) {
         $('.mg-support-choice').removeClass('is-selected');
         $(this).addClass('is-selected');
         data.problem_type = $(this).data('value');
-        data.label = $.trim($(this).text());
+        data.label = mgeniusTrim($(this).text());
         show(2);
     });
 
     $overlay.on('click', '.mg-support-next', function() {
         var step = parseInt($(this).closest('.mg-support-step').data('step'), 10);
-        if (step === 2 && $.trim($('#mg-support-desc').val()).length < 10) {
+        if (step === 2 && mgeniusTrim($('#mg-support-desc').val()).length < 10) {
             $('#mg-support-desc').css('border-color', '#dc2626').trigger('focus');
             return;
         }
         if (step === 3) {
-            var mail = $.trim($('#mg-support-email').val());
+            var mail = mgeniusTrim($('#mg-support-email').val());
             if (!mail || mail.indexOf('@') === -1) {
                 $('#mg-support-email').css('border-color', '#dc2626').trigger('focus');
                 return;
@@ -3600,18 +3610,18 @@ jQuery(function($) {
 jQuery(function ($) {
     $(document).on('click', '#mg-add-current-ip', function (e) {
         e.preventDefault();
-        var ip = $.trim($('#mg-current-ip').text());
+        var ip = mgeniusTrim($('#mg-current-ip').text());
         if (!ip) { return; }
         var $field = $('#mg-whitelist-ips');
         var lines = $.map(($field.val() || '').split(/\r?\n/), function (l) {
-            l = $.trim(l);
+            l = mgeniusTrim(l);
             return l ? l : null;
         });
         if ($.inArray(ip, lines) === -1) {
             lines.push(ip);
             $field.val(lines.join('\n')).trigger('input').trigger('change');
         }
-        $field.focus();
+        $field.trigger('focus');
     });
 });
 

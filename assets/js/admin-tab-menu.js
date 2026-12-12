@@ -7,6 +7,11 @@
 jQuery(function($) {
     'use strict';
 
+    // v2.9.186 — remplace jQuery.trim(), déprécié (WordPress 7.2) et retiré dans jQuery 4.
+    function trim(v) {
+        return (v === null || v === undefined ? '' : String(v)).trim();
+    }
+
     var $wrap = $('.mg-tabs-wrapper').first();
     if (!$wrap.length || typeof window.mgShowTab !== 'function') {
         return;
@@ -39,7 +44,7 @@ jQuery(function($) {
             var $a = $(this);
             if ($a.parents('.mg-accordion').length || $a.hasClass('mg-bg-panel')) { return; }
             if (isSimple() && ($a.is('[data-mg-level="advanced"]') || $a.closest('[data-mg-level="advanced"]').length)) { return; }
-            var title = $.trim($a.children('.mg-accordion-header').find('.mg-accordion-title').first().text());
+            var title = trim($a.children('.mg-accordion-header').find('.mg-accordion-title').first().text());
             if (title) { out.push({ el: $a, title: title }); }
         });
         return out;
@@ -47,7 +52,7 @@ jQuery(function($) {
 
     function hide() {
         clearTimeout(openTimer);
-        $menu.attr('hidden', true).empty();
+        $menu.prop('hidden', true).empty();
         if ($current.length) { $current.removeAttr('aria-expanded'); }
         $current = $();
     }
@@ -55,14 +60,14 @@ jQuery(function($) {
     function show($tab, focusFirst) {
         var items = sectionsOf($tab);
         if (!items.length) { hide(); return; }
-        $menu.empty().attr('aria-label', $.trim($tab.text()));
+        $menu.empty().attr('aria-label', trim($tab.text()));
         items.forEach(function(it) {
             var $b = $('<button type="button" class="mg-tab-menu-item" role="menuitem"></button>').text(it.title);
             $b.data('mgSection', it.el);
             $('<li role="none"></li>').append($b).appendTo($menu);
         });
         var t = $tab.position();
-        $menu.css({ top: t.top + $tab.outerHeight(), left: t.left }).removeAttr('hidden');
+        $menu.css({ top: t.top + $tab.outerHeight(), left: t.left }).prop('hidden', false);
         if ($current.length) { $current.removeAttr('aria-expanded'); }
         $current = $tab.attr('aria-expanded', 'true');
         if (focusFirst) { $menu.find('.mg-tab-menu-item').first().trigger('focus'); }

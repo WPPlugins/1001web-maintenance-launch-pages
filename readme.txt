@@ -2,9 +2,9 @@
 Contributors: 1001webca
 Tags: maintenance mode, coming soon, cache, updates, 503
 Requires at least: 6.4
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.9.185
+Stable tag: 2.9.186
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -61,9 +61,19 @@ Visitors see a maintenance page (HTTP 503 with Retry-After) or a coming-soon pag
 
 Every feature of this plugin is free: no licence key, no locked feature and no time limit.
 
+= Optional paid add-on: Maintenance GENIUS PRO =
+
+This plugin is complete on its own and stays free. For agencies and busy sites, a separate paid add-on, Maintenance GENIUS PRO, installs alongside it without changing it. It adds:
+
+* an update safety net during plugin, theme and WordPress updates;
+* remote control of maintenance;
+* built-in uptime monitoring by Uptime GENIUS, shown in a PRO tab.
+
+PRO is an annual subscription, with no lifetime licence: Solo covers up to 5 sites, Agency covers the sites you register on request. A first purchase is refundable within 30 days. Details and prices: https://maintenancegenius.ca/en/home/
+
 = Privacy =
 
-GDPR mode is on by default: the maintenance page loads no animation hosted on another website. All fonts are bundled with the plugin, so nothing is ever loaded from Google Fonts. The checks described above only request your own site, unless one of its pages redirects elsewhere. Optional services you enable yourself, and content hosted on another website, are listed under External Services.
+GDPR mode is on by default: the maintenance page loads no animation hosted on another website. All fonts are bundled with the plugin, so nothing is ever loaded from Google Fonts. The checks described above only request your own site, unless one of its pages redirects elsewhere. Optional services you enable yourself, and content hosted on another website, are listed under External Services and detailed in the FAQ.
 
 == Installation ==
 
@@ -107,6 +117,10 @@ The plugin needs WordPress to write files directly: it suspends cache plugins th
 
 Log in at /wp-admin: administrators always get through, and the switch on the plugin page or in the admin bar turns maintenance off. If you cannot reach wp-admin at all, use FTP or your host's file manager to rename the folder wp-content/plugins/1001web-maintenance-launch-pages: the plugin is then deactivated and visitors see your site again at once. The cache settings and .htaccess cache rules it suspended stay off until you activate it again, so pages are not cached in the meantime. When you can log in again, open the Plugins screen once so WordPress records that the plugin is gone, then rename the folder back and activate the plugin: maintenance stays off, and your cache plugins and the .htaccess file get their settings back.
 
+= Is there a paid version? =
+
+This plugin has no paid version and no locked feature. A separate add-on, Maintenance GENIUS PRO, is sold on maintenancegenius.ca for those who want an update safety net, remote control and built-in uptime monitoring. It is installed and activated on its own, with its own licence key; this plugin never asks for one.
+
 = Does the plugin install other plugins or change things I did not ask for? =
 
 It never installs, downloads or updates other plugins, and it has no licence key or locked feature. While maintenance is on it changes only what the Description lists (cache plugin settings, cache rules in .htaccess, cache files), and it puts them back when maintenance ends.
@@ -127,15 +141,7 @@ Multisite networks are not supported: the .htaccess file and the cache plugins a
 
 In the WordPress options table, in options prefixed with mgenius_, and in short-lived transients prefixed with mgenius_ (rate limits and login lockouts, keyed by a hash of the visitor's IP address). Uploaded animations are stored in wp-content/uploads/1001web-maintenance-launch-pages/lottie/. Subscriber email addresses, with their signup date and a hash of their IP address, are stored in a non-autoloaded option (mgenius_notification_emails), and, while the "now online" emails are being sent, in a second one (mgenius_notify_queue) that is deleted when sending ends (two more options, mgenius_notify_progress and mgenius_notify_result, hold positions and counts only). Visit statistics, off by default, store hashed IP addresses only. The optional log of blocked attempts, off by default, stores the IP address, user agent, requested address and reason of blocked requests, at most one entry per address and reason every 10 minutes.
 
-== Screenshots ==
-
-1. The "What visitors receive" panel, shown right after maintenance is switched on.
-2. The before-and-after comparison, shown after maintenance is switched off.
-3. The Diagnostic tab.
-4. The General tab, with the maintenance switch, the page mode and the last update check.
-5. A maintenance page.
-
-== External Services ==
+= Which external services does the plugin use? =
 
 The plugin connects to the following services only in the situations described. The visitor check and the page comparison only request your own site (they follow up to two redirects, so a page that redirects to another website is requested there too).
 
@@ -182,7 +188,7 @@ The plugin connects to the following services only in the situations described. 
 - Data sent: your message, the email address you enter, and a technical report (site address, WordPress, PHP and MySQL versions, server software and limits, language and time zone, theme, active and must-use plugins, detected cache plugins, plugin settings state, diagnostic results). The report can be read in full before sending.
 - Privacy policy: https://maintenancegenius.ca/en/privacy-policy/
 
-== Third Party Libraries ==
+= Which third-party code, fonts and photos are bundled? =
 
 The plugin bundles the following code, fonts and photos. Code and fonts are unmodified; the photos are only resized and converted to WebP.
 
@@ -212,7 +218,30 @@ The plugin bundles the following code, fonts and photos. Code and fonts are unmo
 - tech.webp: "Technology Network" by HD Wallpapers, https://stocksnap.io/photo/technology-network-PN7RVGLUUD
 - christmas.webp: "Christmas Xmas" by Element5 Digital, https://stocksnap.io/photo/christmas-xmas-EI32JIXJ7Q
 
+== Screenshots ==
+
+1. The "What visitors receive" panel, shown right after maintenance is switched on.
+2. The before-and-after comparison, shown after maintenance is switched off.
+3. The Diagnostic tab.
+4. The General tab, with the maintenance switch, the page mode and the last update check.
+5. A maintenance page.
+
+== External Services ==
+
+Nothing is sent outside your site unless you turn on one of these optional services or point a setting to another website: Cloudflare Turnstile (bot protection, off by default), YouTube and Vimeo (video background), WhatsApp (a link in the contact panel), animations and images hosted on another website, and the 1001Web support form (an email, only when you send it). What each one receives, when, and the link to its terms and privacy policy are in the FAQ: "Which external services does the plugin use?".
+
+== Third Party Libraries ==
+
+The plugin bundles the dotLottie Player (MIT License), ten fonts from Fontsource (SIL Open Font License 1.1) and eight preset background photos from StockSnap.io (CC0 1.0). Versions, sources, authors and license files are in the FAQ: "Which third-party code, fonts and photos are bundled?".
+
 == Changelog ==
+
+= 2.9.186 =
+* Tested with WordPress 7.2.
+* Settings screen: no longer uses jQuery functions deprecated in WordPress 7.2 (jQuery Migrate 3.6) and removed in jQuery 4, so the browser console stays free of warnings.
+* Plugin page on WordPress.org: the details of external services and bundled libraries moved to the FAQ, so the screenshots appear higher on the page. Nothing was removed.
+* For developers: the "mgenius_admin_tabs" filter lets an add-on add its own tabs to the settings screen, so that all its settings sit on the same screen. Nothing changes when no add-on uses it.
+* Settings screen: a link can open a given tab with ?mgenius_tab= (kept when the #tab= part of the address is lost, for example after logging in).
 
 = 2.9.185 =
 * Settings screen: hovering a tab (or pressing the down arrow on it) lists its sections; choosing one opens the tab and scrolls to the section. In Simple mode, Expert settings are not listed.

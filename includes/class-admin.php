@@ -203,6 +203,45 @@ class MGENIUS_Admin {
     }
 
     /**
+     * v2.9.186 — Tabs added to the settings screen by an extension.
+     *
+     * Filter « mgenius_admin_tabs »: array of array(
+     *   'id'       => short id (a-z, 0-9, - and _),
+     *   'label'    => tab label,
+     *   'callback' => callable printing the tab content,
+     *   'badge'    => optional short text shown next to the label.
+     * ). Invalid entries are dropped; 8 tabs at most.
+     *
+     * @return array
+     */
+    public static function extension_tabs() {
+        $tabs = apply_filters('mgenius_admin_tabs', array());
+        $out  = array();
+        if (!is_array($tabs)) {
+            return $out;
+        }
+        foreach ($tabs as $tab) {
+            if (!is_array($tab) || empty($tab['id']) || empty($tab['label']) || empty($tab['callback']) || !is_callable($tab['callback'])) {
+                continue;
+            }
+            $id = sanitize_key($tab['id']);
+            if ('' === $id || isset($out[$id])) {
+                continue;
+            }
+            $out[$id] = array(
+                'id'       => $id,
+                'label'    => (string) $tab['label'],
+                'callback' => $tab['callback'],
+                'badge'    => isset($tab['badge']) ? (string) $tab['badge'] : '',
+            );
+            if (count($out) >= 8) {
+                break;
+            }
+        }
+        return array_values($out);
+    }
+
+    /**
      * Ajoute le menu et sous-menus dans l'admin WordPress
      */
     public static function add_menu() {

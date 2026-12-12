@@ -203,6 +203,13 @@ $wizard_needed = !$wizard_completed;
                         </svg>
                         <?php esc_html_e('Advanced', '1001web-maintenance-launch-pages'); ?>
                     </button>
+                    <?php
+                    // v2.9.186 — tabs added by an extension, after the plugin's own tabs.
+                    $mgenius_ext_tabs = MGENIUS_Admin::extension_tabs();
+                    foreach ($mgenius_ext_tabs as $mgenius_ext) :
+                        ?>
+                    <button type="button" class="mg-tab mg-tab-ext" data-tab="ext-<?php echo esc_attr($mgenius_ext['id']); ?>"><?php echo esc_html($mgenius_ext['label']); ?><?php if ('' !== $mgenius_ext['badge']) : ?> <span class="mg-tab-ext-badge"><?php echo esc_html($mgenius_ext['badge']); ?></span><?php endif; ?></button>
+                    <?php endforeach; ?>
                     <div class="mg-mode-switch" role="group" aria-label="<?php esc_attr_e('Display mode', '1001web-maintenance-launch-pages'); ?>">
                         <button type="button" class="mg-mode-seg is-active" data-mode="simple"><?php esc_html_e('Simple', '1001web-maintenance-launch-pages'); ?></button>
                         <button type="button" class="mg-mode-seg" data-mode="expert"><?php esc_html_e('Expert', '1001web-maintenance-launch-pages'); ?></button>
@@ -3053,6 +3060,17 @@ $wizard_needed = !$wizard_completed;
                         </div>
                     </div>
                 </div>
+
+                <?php
+                // v2.9.186 — panels of the tabs added by an extension (mgenius_admin_tabs).
+                foreach ($mgenius_ext_tabs as $mgenius_ext) :
+                    ?>
+                <div class="mg-tab-content mg-tab-ext-panel" id="tab-ext-<?php echo esc_attr($mgenius_ext['id']); ?>" style="display:none;">
+                    <div class="mg-card mg-ext-card">
+                        <?php call_user_func($mgenius_ext['callback']); ?>
+                    </div>
+                </div>
+                <?php endforeach; ?>
 
         </div>
 
